@@ -1,0 +1,45 @@
+# Erza's Heart (`zackruce/erza-heart`)
+
+> A continuous, deterministic, Rust-native emotional state engine (`erza-heart`) paired with musical perception (`erza-ears`), conversational words inlet (`erza-words`), and MIDI composition bridge (`erza-compose`). Built for Muse, AI agents, and other AIs to give them natural emotional continuity, lived memory, and more human, resonant answers.
+
+## Why It Exists
+
+Most AI agents and LLM assistants are emotionally stateless—they reset between prompts or simulate mood with brittle prompt adjectives. **Erza's Heart** runs alongside an AI agent (such as Muse or any LLM orchestrator) as a lightweight 24×7 Rust daemon (`~629 KiB` Windows / `~761 KiB` Linux VM binary, `~2 MiB` RSS, zero SQLite, zero GPU required) that maintains genuine continuous affective state over time:
+
+- **16 interacting emotional dials** with saturation, signed momentum, flood hysteresis, circadian/aging curves, and subjective felt-time dilation.
+- **98 authored emotion profiles** matched via zero-allocation SoA cosine recognition.
+- **Living memory stores:** learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`, `1.0..=1.25x` resonance), and desire-from-imbalance (`want`).
+- **AI-native CLI & JSON contracts:** agents read structured state via `erza-heart pulse --json`, `erza-heart narrate`, `erza-heart want --json`, `erza-heart doctor --json`, and queue experiences via `erza-heart feel <stimulus> --why "..."`.
+- **Musical & harmonic perception (`erza-ears`):** decodes WAV/MP3/FLAC/OGG/AAC into pure-DSP harmonic/structural moments (plus optional dynamic ONNX + CUDA GPU stems, harmony, and Whisper lyric alignment) so an AI can genuinely experience music.
+
+## Core Documentation
+
+- [README.md](README.md): Architecture diagrams, quickstart, build/test commands, AI agent integration guide, CLI reference, and FAQ.
+- [AGENTS.md](AGENTS.md): Iron boundaries, workspace layout, JSON CLI contracts, and verification checklist for AI agents working in this repository.
+- [HEART.md](HEART.md): Philosophy and design principles behind Erza's living emotional architecture.
+- [EMOTIONS.md](EMOTIONS.md): Authored emotional taxonomy and profile definitions.
+- [STIMULI.md](STIMULI.md): Authored stimulus signatures and semantic grounding.
+- [erza-heart-v2/OUTBOX-CONTRACT.md](erza-heart-v2/OUTBOX-CONTRACT.md): Atomic outbox batch contract between producers (`erza-ears`, `erza-words`, `erza-compose`) and `erza-heart`.
+
+## Key Workspace Crates (`erza-heart-v2/crates/`)
+
+- `erza-heart`: Core 16-dial emotional physics, 24×7 daemon, living memory (`ExpectModel`, `BruiseStore`, `AffinityStore`, `want`), offline dreams, and AI-native CLI.
+- `erza-ears`: Musical perception pipeline (`symphonia` + `realfft` + optional dynamic `ort`/CUDA), emitting `moments.jsonl`, `candidates.json`, `song_context.json`, and `song_sheet.md`.
+- `erza-words`: Proposal-only conversational text-to-moment inlet (`suggest --json`, `emit --why`).
+- `erza-compose`: Intent JSON to Standard MIDI File (`.mid`) + `self_moments.jsonl` bridge.
+- `erza-studio` (optional): Local Python DAW & vocal booth production desk.
+
+## Quick Build & Verification
+
+```bash
+cd erza-heart-v2
+cargo test --workspace                                      # 49 tests across all 4 crates
+cargo test -p erza-heart --no-default-features              # 37 tests (zero-SQLite VM core)
+cargo build --profile vm -p erza-heart --no-default-features # ~629-761 KiB VM binary
+```
+
+## Non-Negotiable Boundaries
+
+1. Never silently alter the 8 authored feeling-content files (`params.json`, `signatures.json`, `profiles.json`, `bruises_config.json`, `EMOTIONS.md`, `STIMULI.md`, `HEART.md`, `JOURNEY.md`).
+2. Producer tools write atomic, manifest-verified batches to `outbox/` and never auto-push to a live daemon `inbox/`.
+3. Keep `erza-heart --no-default-features` compiling and passing all tests with zero SQLite dependencies.

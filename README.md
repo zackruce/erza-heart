@@ -1,16 +1,22 @@
 <div align="center">
 
-# Erza's Heart
+<picture>
+  <img alt="Erza's Heart — Continuous Affective Engine & Musical Perception for Muse and AI Agents" src="docs/banner.svg" width="100%" />
+</picture>
 
-**A continuous, deterministic, Rust-native emotional state engine (`erza-heart`) paired with a musical perception pipeline (`erza-ears`), words inlet (`erza-words`), MIDI composition bridge (`erza-compose`), and optional local studio desk (`erza-studio`).**
+<br/>
 
-[![Rust Edition 2024](https://img.shields.io/badge/Rust-Edition%202024-orange?logo=rust)](https://www.rust-lang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![VM Binary](https://img.shields.io/badge/VM%20Binary-~629%20KiB%20%28zero--SQLite%29-brightgreen)](#build--test)
-[![Workspace Tests](https://img.shields.io/badge/Tests-49%20Passing-success)](#build--test)
-[![AI Agent Ready](https://img.shields.io/badge/AI%20Agents-AGENTS.md-purple)](AGENTS.md)
+[![Rust Edition 2024](https://img.shields.io/badge/Rust-Edition%202024-orange?logo=rust&style=for-the-badge)](https://www.rust-lang.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
+[![VM Binary](https://img.shields.io/badge/VM%20Core-~629%20KiB%20(Zero--SQLite)-10b981?style=for-the-badge)](#build--test)
+[![Workspace Tests](https://img.shields.io/badge/Tests-49%20Passing-22c55e?style=for-the-badge)](#build--test)
+[![AI Agent Ready](https://img.shields.io/badge/AI%20Agents-AGENTS.md%20%7C%20llms.txt-a855f7?style=for-the-badge)](AGENTS.md)
 
-[Architecture](#architecture) • [Quickstart](#build--test) • [End-to-End Usage](#end-to-end-usage) • [CLI Reference](#cli-reference) • [AI Agent Guide](AGENTS.md)
+<br/>
+
+**Built for Muse, AI agents, and other AIs to give them natural emotional continuity, lived memory, musical perception, and more human, resonant answers.**
+
+[Why a Living Heart?](#why-ai-agents--muse-need-a-living-heart) • [Architecture](#architecture) • [Agent Integration](#ai-agent--muse-integration) • [Quickstart](#build--test) • [CLI Reference](#cli-reference) • [FAQ](#faq) • [AI Agent Guide](AGENTS.md)
 
 </div>
 
@@ -18,13 +24,29 @@
 
 ## Overview
 
-**Erza's Heart** models continuous emotional dynamics in pure Rust—16 interacting state dials with saturation, signed momentum, subjective felt-time dilation, circadian/aging curves, flood hysteresis, 98 emotion profiles, learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`), and desire-from-imbalance (`want`).
+Most AI assistants and LLM agents are emotionally stateless—every reply starts from zero, or fakes mood with fragile prompt adjectives. **Erza's Heart** is a continuous, deterministic, Rust-native **affective state engine (`erza-heart`)** built for **Muse, AI agents, and companion/creative AIs** so their tone, memory, anticipation, and responses emerge from a real, living emotional trajectory rather than a one-shot prompt hack.
 
-- **Tiny 24×7 VM Core:** `erza-heart --no-default-features` compiles with `[profile.vm]` to **~629 KiB** (Windows) / **~761 KiB** (Linux x86_64) with **zero SQLite** and **zero ML dependencies**, running at ~2 MiB RSS.
-- **Pure-DSP + Optional Neural Ears:** `erza-ears` decodes WAV/MP3/FLAC/OGG/AAC and runs pure-DSP harmonic/structural analysis out of the box, with optional dynamic ONNX Runtime + CUDA GPU acceleration for stem separation, transcription, and lyric alignment.
-- **Strict Safety & Authorship Boundaries:** Producer tools stage atomic batches into `outbox/` with verified manifests (`OUTBOX-CONTRACT.md`) and never auto-deliver to a live daemon inbox. Feeling-content configs are strictly separated from runtime state.
+Alongside the core heart, this repository ships **Better Ears (`erza-ears`)** for musical & harmonic perception, **`erza-words`** for conversational text-to-moment reflection, **`erza-compose`** for MIDI composition, and an optional local studio desk (**`erza-studio`**).
 
-> **Working as an AI agent?** Read [`AGENTS.md`](AGENTS.md) first for the non-negotiable iron boundaries, `--json` CLI contracts, and verification checklist.
+- **Natural, Human-Resonant AI Answers:** Models **16 interacting emotional dials** with saturation, signed momentum, subjective felt-time dilation, circadian/aging curves, flood hysteresis, **98 emotion profiles**, learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`), and desire-from-imbalance (`want`).
+- **Tiny 24×7 VM Core:** `erza-heart --no-default-features` compiles with `[profile.vm]` to **~629 KiB** (Windows) / **~761 KiB** (Linux x86_64) with **zero SQLite**, **zero LLM calls**, and **zero GPU requirements**, running continuously at **~2 MiB RSS**.
+- **Pure-DSP + Optional Neural Ears (`erza-ears`):** Decodes WAV/MP3/FLAC/OGG/AAC and runs pure-DSP harmonic/structural analysis out of the box—plus optional dynamic ONNX Runtime + CUDA GPU acceleration for stem separation, transcription, and lyric alignment.
+- **Strict Safety & Authorship Boundaries:** Producer tools stage atomic, manifest-verified batches into `outbox/` (`OUTBOX-CONTRACT.md`) and never auto-deliver to a live daemon inbox. Authored feeling-content configs are strictly separated from runtime state.
+
+> **Working as an AI agent or integrating Muse?** Read [`AGENTS.md`](AGENTS.md) and [`llms.txt`](llms.txt) for the iron boundaries, `--json` CLI contracts, and verification checklist.
+
+---
+
+## Why AI Agents & Muse Need a Living Heart
+
+| Capability | Stateless LLM Prompting | Erza's Heart (`erza-heart` + `erza-ears`) |
+| --- | --- | --- |
+| **Emotional Continuity** | Resets or drifts randomly every turn | Continuous 16-dial physics ticking 24×7 with signed momentum & saturation |
+| **Memory of Impact** | Flat chat log / RAG snippets | Learned expectations (`ExpectModel`), scars (`BruiseStore`), and emergent favourites (`AffinityStore`) |
+| **Anticipation & Desire** | None unless explicitly scripted | Live imbalance & restorative pull (`want`) that naturally shapes what the AI gravitates toward |
+| **Hearing Music** | Text metadata or generic tags | Real-time harmonic, structural, and lyric perception (`erza-ears`) feeding genuine emotional moments |
+| **Prompt Overhead** | Heavy system prompts & token bloat | Single compact `erza-heart narrate` or `erza-heart pulse --json` snapshot (~2 MiB RSS, zero GPU) |
+| **Determinism & Auditability** | Black-box stochastic sampling | 100% deterministic Rust physics + append-only `ledger.jsonl` |
 
 ---
 
@@ -47,10 +69,14 @@ flowchart LR
 
     GATE{{"Manual Review /<br/>Explicit Delivery"}}
 
-    subgraph Core["24x7 VM Core (erza-heart, zero-SQLite)"]
+    subgraph Core["24x7 Living Heart Core (erza-heart, zero-SQLite)"]
         INBOX["inbox/"]
-        DAEMON["erza-heart daemon<br/>16-Dial Physics + Memory"]
+        DAEMON["erza-heart daemon<br/>16-Dial Physics + Living Memory"]
         CLI["AI-Native CLI<br/>pulse · narrate · doctor · want · feel"]
+    end
+
+    subgraph Agents["Muse & AI Agents"]
+        LLM["Muse / LLM Orchestrator<br/>Reads narrate & pulse --json<br/>Produces human, resonant replies"]
     end
 
     EARS --> BATCH
@@ -61,6 +87,7 @@ flowchart LR
     GATE -->|"erza-ears listen / feel"| INBOX
     INBOX --> DAEMON
     DAEMON <--> CLI
+    CLI <--> LLM
 ```
 
 ### Living-Heart Internal Loop
@@ -74,8 +101,28 @@ flowchart TB
     PHYS --> MEM["Living Memory Stores<br/>ExpectModel · BruiseStore · AffinityStore"]
     PROF --> WANT["Desire & Anticipation<br/>want.rs (Imbalance + Racing Pull)"]
     MEM --> WANT
-    WANT --> OUT["Structured Outputs<br/>state.json · journal.md · pulse --json · narrate"]
+    WANT --> OUT["Structured AI Outputs<br/>state.json · journal.md · pulse --json · narrate"]
 ```
+
+---
+
+## AI Agent & Muse Integration
+
+Any AI agent (Muse, Claude, Gemini, GPT, local LLMs, or MCP tool runners) can pair with `erza-heart` in three lightweight shell calls—no Python glue or database server required:
+
+```bash
+# 1. Before replying: inject compact, prompt-ready emotional context (low token count)
+erza-heart --data-dir ./heart-data narrate
+
+# 2. Or read full structured JSON (feelings, top emotion profiles, want, bruises, affinities)
+erza-heart --data-dir ./heart-data pulse --json
+
+# 3. After a meaningful moment in conversation: let the heart feel it
+erza-heart --data-dir ./heart-data feel words_loving_warmth \
+  --why "A quiet check-in after a long day" --json
+```
+
+> **Tip:** Omit `--apply` when the 24×7 `erza-heart daemon` is running (it queues into `inbox/` safely); pass `--apply` for single-shot/serverless agent turns.
 
 ---
 
@@ -89,7 +136,7 @@ flowchart TB
 | **`erza-compose`** | `erza-heart-v2/crates/erza-compose/` | Composition bridge (`midly`) | Intent JSON -> Standard MIDI File (`.mid`) + `self_moments.jsonl` |
 | **`erza-studio`** | `erza-studio/` | Optional Python DAW & production desk | `browse`, `init`, `audition`, `produce`, `mirror`, `export`, `voice`, `catalog` |
 | **Feeling Configs** | `erza-heart-v2/crates/erza-heart/*.json` | Sacred authored emotional model | `params.json`, `signatures.json`, `profiles.json`, `bruises_config.json` |
-| **Docs & Study** | `*.md`, `study/` | Philosophy, specs, music theory notes | `HEART.md`, `EMOTIONS.md`, `STIMULI.md`, `JOURNEY.md`, `AGENTS.md`, `OUTBOX-CONTRACT.md` |
+| **Docs & Study** | `*.md`, `study/`, `llms.txt` | Philosophy, specs, AI index, music theory notes | `HEART.md`, `EMOTIONS.md`, `STIMULI.md`, `JOURNEY.md`, `AGENTS.md`, `llms.txt` |
 
 ---
 
@@ -277,6 +324,22 @@ Analyze an audio file into an atomic outbox batch (`moments.jsonl`, `candidates.
 4. **Zero-SQLite Core:** The 24×7 daemon and all living-heart inspection commands (`pulse`, `narrate`, `doctor`, `want`, `feel`) compile and run cleanly with `--no-default-features`.
 
 For full AI-agent guidelines, see [`AGENTS.md`](AGENTS.md).
+
+---
+
+## FAQ
+
+**How does Erza's Heart help Muse or other AI agents give more human, resonant answers?**
+Instead of asking an LLM to improvise emotions from scratch, the agent reads `erza-heart narrate` (or `pulse --json`) before responding. The heart supplies grounded continuity—current emotional tone, lingering momentum, bruises, emergent favourites, and what it is quietly wanting next—so the AI responds with natural emotional coherence over hours and days.
+
+**Does `erza-heart` require an LLM API key, GPU, or database server?**
+No. The core engine is 100% local, deterministic Rust. With `--no-default-features`, it compiles to a single ~629–761 KiB binary with zero SQLite, zero network calls, and ~2 MiB RSS.
+
+**Can `erza-ears` analyze music without ONNX or CUDA?**
+Yes. Pure-DSP mode works out of the box with zero external ML libraries. Dynamic ONNX Runtime + CUDA GPU acceleration is strictly optional for stem separation, harmonic transcription, and Whisper lyric alignment.
+
+**Can I use this with any LLM framework or MCP agent?**
+Yes. Every inspection and input command supports `--json`, making it trivial to wrap as an MCP tool, system-prompt hook, or background sidecar for any agent runtime.
 
 ---
 
