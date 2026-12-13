@@ -6,7 +6,7 @@
 
 <br/>
 
-[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-22c55e?logo=github&style=for-the-badge)](https://github.com/zackruce/erza-heart/releases/tag/v2.0.0)
+[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-22c55e?logo=github&style=for-the-badge)](https://github.com/zackruce/erza-heart/releases/latest)
 [![Rust Edition 2024](https://img.shields.io/badge/Rust-Edition%202024-orange?logo=rust&style=for-the-badge)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![VM Binary](https://img.shields.io/badge/VM%20Core-~629%20KiB%20(Zero--SQLite)-10b981?style=for-the-badge)](#build--test)
@@ -155,7 +155,7 @@ erza-heart --data-dir ./heart-data feel words_loving_warmth \
 
 ## Download & Releases
 
-Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.0.0)](https://github.com/zackruce/erza-heart/releases/tag/v2.0.0)**:
+Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.0.0)](https://github.com/zackruce/erza-heart/releases/latest)**:
 
 - **[`erza-heart-v2.0.0-windows-x64.zip`](https://github.com/zackruce/erza-heart/releases/download/v2.0.0/erza-heart-v2.0.0-windows-x64.zip)** — Prebuilt zero-SQLite VM binary (`vm/erza-heart.exe`, ~629 KiB), full release binary (`release/erza-heart.exe`), `README.md`, `LICENSE`, and `.env.example`.
 
