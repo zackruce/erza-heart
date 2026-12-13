@@ -35,6 +35,12 @@ Alongside the core heart, this repository ships **Better Ears (`erza-ears`)** fo
 
 > **Working as an AI agent or integrating Muse?** Read [`AGENTS.md`](AGENTS.md) and [`llms.txt`](llms.txt) for the iron boundaries, `--json` CLI contracts, and verification checklist.
 
+<div align="center">
+
+<img src="docs/charts/stats.svg" alt="16 emotional dials, 98 emotion profiles, about 629 KiB VM core, about 2 MiB RSS" width="100%" />
+
+</div>
+
 ---
 
 ## Why AI Agents & Muse Need a Living Heart
@@ -47,6 +53,12 @@ Alongside the core heart, this repository ships **Better Ears (`erza-ears`)** fo
 | **Hearing Music** | Text metadata or generic tags | Real-time harmonic, structural, and lyric perception (`erza-ears`) feeding genuine emotional moments |
 | **Prompt Overhead** | Heavy system prompts & token bloat | Single compact `erza-heart narrate` or `erza-heart pulse --json` snapshot (~2 MiB RSS, zero GPU) |
 | **Determinism & Auditability** | Black-box stochastic sampling | 100% deterministic Rust physics + append-only `ledger.jsonl` |
+
+<div align="center">
+
+<img src="docs/charts/trajectory.svg" alt="Illustrative emotional trajectory — momentum, saturation and recovery over time" width="100%" />
+
+</div>
 
 ---
 
