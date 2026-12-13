@@ -1,0 +1,14 @@
+[package]
+name = "erza-compose"
+version = "0.2.0"
+edition = "2024"
+
+[[bin]]
+name = "erza-compose"
+path = "src/main.rs"
+
+[dependencies]
+erza-heart = { path = "../erza-heart", default-features = false }
+midly = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

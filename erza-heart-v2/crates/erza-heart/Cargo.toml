@@ -1,0 +1,26 @@
+[package]
+name = "erza-heart"
+version = "0.2.0"
+edition = "2024"
+
+[lib]
+name = "erza_heart"
+path = "src/lib.rs"
+
+[[bin]]
+name = "erza-heart"
+path = "src/main.rs"
+
+[features]
+# `sqlite` is enabled by default for the `erza-heart` binary's on-demand `query`
+# subcommand, and disabled by sibling crates (`erza-ears`, `erza-words`,
+# `erza-compose`) so zero SQLite C code bloats them. You can also build a
+# minimal ~350 KB VM daemon via `cargo build --release -p erza-heart --no-default-features`.
+default = ["sqlite"]
+sqlite = ["dep:rusqlite"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"], optional = true }
+

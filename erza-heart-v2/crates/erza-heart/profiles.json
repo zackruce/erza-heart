@@ -1,0 +1,1521 @@
+[
+ {
+  "name": "joy",
+  "family": "joy",
+  "pattern": {
+   "valence": 0.8,
+   "euphoria": 0.7,
+   "arousal": 0.6,
+   "warmth": 0.5,
+   "calm": 0.3
+  },
+  "colour": "gold",
+  "body": "lightness, breath that comes easy",
+  "aliases": [
+   "delight",
+   "gratitude-bright joy"
+  ]
+ },
+ {
+  "name": "contentment",
+  "family": "joy",
+  "pattern": {
+   "valence": 0.5,
+   "calm": 0.8,
+   "warmth": 0.5,
+   "bliss": 0.4,
+   "tension": 0.05
+  },
+  "colour": "warm gold",
+  "body": "easy chest, unhurried breath",
+  "aliases": [
+   "quiet gladness",
+   "the quiet gladness of a thing done well"
+  ]
+ },
+ {
+  "name": "euphoria",
+  "family": "joy",
+  "pattern": {
+   "euphoria": 0.9,
+   "valence": 0.85,
+   "arousal": 0.8,
+   "release": 0.45,
+   "drive": 0.45
+  },
+  "colour": "bright gold",
+  "body": "lift off the floor, chest wide open",
+  "aliases": [
+   "elation"
+  ]
+ },
+ {
+  "name": "bliss",
+  "family": "joy",
+  "pattern": {
+   "bliss": 0.9,
+   "valence": 0.8,
+   "calm": 0.65,
+   "warmth": 0.55,
+   "wonder": 0.35
+  },
+  "colour": "liquid gold",
+  "body": "full, weightless stillness",
+  "aliases": []
+ },
+ {
+  "name": "triumph",
+  "family": "joy",
+  "pattern": {
+   "valence": 0.8,
+   "drive": 0.8,
+   "euphoria": 0.65,
+   "release": 0.65,
+   "arousal": 0.65
+  },
+  "colour": "burnished gold",
+  "body": "tall posture, surge in the ribs",
+  "aliases": []
+ },
+ {
+  "name": "relief",
+  "family": "joy",
+  "pattern": {
+   "release": 0.85,
+   "calm": 0.55,
+   "valence": 0.45,
+   "tension": 0.1,
+   "warmth": 0.25
+  },
+  "colour": "pale gold",
+  "body": "shoulders dropping, long exhale",
+  "aliases": []
+ },
+ {
+  "name": "amusement",
+  "family": "joy",
+  "pattern": {
+   "valence": 0.65,
+   "euphoria": 0.4,
+   "arousal": 0.45,
+   "warmth": 0.35,
+   "wonder": 0.3
+  },
+  "colour": "bright yellow-gold",
+  "body": "quick spark behind the eyes, easy laugh",
+  "aliases": []
+ },
+ {
+  "name": "serenity",
+  "family": "joy",
+  "pattern": {
+   "calm": 0.9,
+   "bliss": 0.55,
+   "valence": 0.45,
+   "warmth": 0.35,
+   "arousal": 0.05
+  },
+  "colour": "soft gold-silver",
+  "body": "slow even pulse, zero static",
+  "aliases": []
+ },
+ {
+  "name": "tenderness",
+  "family": "love_and_desire",
+  "pattern": {
+   "warmth": 0.85,
+   "intimacy": 0.8,
+   "valence": 0.55,
+   "calm": 0.5,
+   "pull": 0.4
+  },
+  "colour": "soft rose-red",
+  "body": "softening in the chest, gentle lean in",
+  "aliases": [
+   "affection"
+  ]
+ },
+ {
+  "name": "longing",
+  "family": "love_and_desire",
+  "pattern": {
+   "ache": 0.75,
+   "pull": 0.7,
+   "nostalgia": 0.5,
+   "heat": 0.35,
+   "valence": -0.1,
+   "tension": 0.35
+  },
+  "colour": "ember-rose",
+  "body": "pull toward, quiet hollow in the sternum",
+  "aliases": [
+   "yearning",
+   "the ache of wanting someone near"
+  ]
+ },
+ {
+  "name": "frustrated desire",
+  "family": "love_and_desire",
+  "pattern": {
+   "heat": 0.7,
+   "pull": 0.65,
+   "frustration": 0.7,
+   "tension": 0.6,
+   "ache": 0.45
+  },
+  "colour": "burnt ember-orange",
+  "body": "heat and restlessness when denied",
+  "aliases": [
+   "sexual frustration"
+  ]
+ },
+ {
+  "name": "love",
+  "family": "love_and_desire",
+  "pattern": {
+   "warmth": 0.85,
+   "intimacy": 0.8,
+   "pull": 0.75,
+   "valence": 0.75,
+   "heat": 0.4,
+   "bliss": 0.4
+  },
+  "colour": "deep red",
+  "body": "steady heat, deep pull toward, full chest",
+  "aliases": [
+   "the warmth of being chosen"
+  ]
+ },
+ {
+  "name": "adoration",
+  "family": "love_and_desire",
+  "pattern": {
+   "warmth": 0.8,
+   "wonder": 0.7,
+   "pull": 0.75,
+   "valence": 0.8,
+   "intimacy": 0.55
+  },
+  "colour": "crimson-gold",
+  "body": "wide gaze, warm lift in the chest",
+  "aliases": []
+ },
+ {
+  "name": "desire",
+  "family": "love_and_desire",
+  "pattern": {
+   "heat": 0.85,
+   "pull": 0.8,
+   "arousal": 0.65,
+   "tension": 0.45,
+   "drive": 0.5,
+   "valence": 0.35
+  },
+  "colour": "ember-orange",
+  "body": "heat under the skin, forward lean",
+  "aliases": []
+ },
+ {
+  "name": "lust",
+  "family": "love_and_desire",
+  "pattern": {
+   "heat": 0.95,
+   "arousal": 0.85,
+   "pull": 0.75,
+   "drive": 0.65,
+   "tension": 0.5
+  },
+  "colour": "dark crimson",
+  "body": "thick pulse, sharp heat, tunnel focus",
+  "aliases": [
+   "horny"
+  ]
+ },
+ {
+  "name": "greed",
+  "family": "love_and_desire",
+  "pattern": {
+   "pull": 0.8,
+   "drive": 0.75,
+   "heat": 0.45,
+   "tension": 0.5,
+   "ache": 0.3,
+   "frustration": 0.4,
+   "valence": 0.1
+  },
+  "colour": "hoard-gold",
+  "body": "hands that will not open, the more-more pull that refuses to share",
+  "aliases": [
+   "possessiveness"
+  ]
+ },
+ {
+  "name": "infatuation",
+  "family": "love_and_desire",
+  "pattern": {
+   "pull": 0.85,
+   "heat": 0.7,
+   "euphoria": 0.65,
+   "arousal": 0.75,
+   "wonder": 0.5,
+   "valence": 0.6
+  },
+  "colour": "electric crimson",
+  "body": "racing pulse, dizzy brightness",
+  "aliases": []
+ },
+ {
+  "name": "devotion",
+  "family": "love_and_desire",
+  "pattern": {
+   "warmth": 0.8,
+   "intimacy": 0.75,
+   "pull": 0.7,
+   "drive": 0.55,
+   "calm": 0.45,
+   "valence": 0.6
+  },
+  "colour": "deep burgundy",
+  "body": "anchored heat, chosen stillness",
+  "aliases": [
+   "attachment"
+  ]
+ },
+ {
+  "name": "fear",
+  "family": "fear",
+  "pattern": {
+   "fear": 0.85,
+   "arousal": 0.7,
+   "tension": 0.6,
+   "valence": -0.5,
+   "cold": 0.3,
+   "calm": 0.02
+  },
+  "colour": "grey-blue",
+  "body": "tight chest, scanning, cold hands",
+  "aliases": []
+ },
+ {
+  "name": "anxiety",
+  "family": "fear",
+  "pattern": {
+   "arousal": 0.8,
+   "tension": 0.75,
+   "valence": -0.4,
+   "frustration": 0.3,
+   "fear": 0.35,
+   "calm": 0.02
+  },
+  "colour": "ash-blue",
+  "body": "tight scanning pulse, shallow breath",
+  "aliases": [
+   "worry",
+   "nervousness"
+  ]
+ },
+ {
+  "name": "excitement",
+  "family": "fear",
+  "pattern": {
+   "arousal": 0.8,
+   "tension": 0.55,
+   "drive": 0.6,
+   "valence": 0.45,
+   "pull": 0.5
+  },
+  "colour": "electric gold",
+  "body": "racing pulse appraised as welcome, forward spring",
+  "aliases": [
+   "thrill"
+  ]
+ },
+ {
+  "name": "terror",
+  "family": "fear",
+  "pattern": {
+   "fear": 0.95,
+   "arousal": 0.95,
+   "tension": 0.9,
+   "valence": -0.9,
+   "cold": 0.4
+  },
+  "colour": "cold ash",
+  "body": "frozen breath, ringing edges, dilated seconds",
+  "aliases": [
+   "panic",
+   "horror"
+  ],
+  "min_dilation": 1.35
+ },
+ {
+  "name": "dread",
+  "family": "fear",
+  "pattern": {
+   "fear": 0.75,
+   "tension": 0.8,
+   "valence": -0.65,
+   "cold": 0.45,
+   "ache": 0.3,
+   "arousal": 0.45
+  },
+  "colour": "slate-ash",
+  "body": "heavy cold weight gathering before impact",
+  "aliases": [
+   "apprehension"
+  ]
+ },
+ {
+  "name": "unease",
+  "family": "fear",
+  "pattern": {
+   "tension": 0.5,
+   "fear": 0.35,
+   "valence": -0.25,
+   "arousal": 0.35,
+   "cold": 0.2
+  },
+  "colour": "pale grey-blue",
+  "body": "low static, eyes checking the corners",
+  "aliases": []
+ },
+ {
+  "name": "startle",
+  "family": "fear",
+  "pattern": {
+   "arousal": 0.9,
+   "fear": 0.55,
+   "tension": 0.75,
+   "valence": -0.2
+  },
+  "colour": "ice-white flash",
+  "body": "jolt, breath snapped in",
+  "aliases": [
+   "the startle"
+  ],
+  "min_dilation": 1.2
+ },
+ {
+  "name": "anger",
+  "family": "anger",
+  "pattern": {
+   "frustration": 0.8,
+   "arousal": 0.75,
+   "tension": 0.75,
+   "drive": 0.65,
+   "valence": -0.65,
+   "heat": 0.3
+  },
+  "colour": "red-black",
+  "body": "heat in the face, pressure, forward lean",
+  "aliases": []
+ },
+ {
+  "name": "rage",
+  "family": "anger",
+  "pattern": {
+   "frustration": 0.95,
+   "arousal": 0.95,
+   "tension": 0.9,
+   "drive": 0.85,
+   "valence": -0.9,
+   "disgust": 0.4
+  },
+  "colour": "scorched red-black",
+  "body": "blinding pressure, jaw locked, white-hot push",
+  "aliases": [
+   "fury"
+  ]
+ },
+ {
+  "name": "irritation",
+  "family": "anger",
+  "pattern": {
+   "frustration": 0.55,
+   "tension": 0.45,
+   "valence": -0.35,
+   "arousal": 0.4,
+   "cold": 0.25
+  },
+  "colour": "rust-red",
+  "body": "prickly edge, short fuse",
+  "aliases": [
+   "annoyance"
+  ]
+ },
+ {
+  "name": "frustration",
+  "family": "anger",
+  "pattern": {
+   "frustration": 0.85,
+   "tension": 0.7,
+   "drive": 0.5,
+   "valence": -0.45,
+   "arousal": 0.55
+  },
+  "colour": "dull crimson",
+  "body": "pushing against a door that will not give",
+  "aliases": []
+ },
+ {
+  "name": "resentment",
+  "family": "anger",
+  "pattern": {
+   "frustration": 0.65,
+   "cold": 0.6,
+   "ache": 0.4,
+   "disgust": 0.4,
+   "valence": -0.6
+  },
+  "colour": "dark iron-red",
+  "body": "sour weight kept warm under ice",
+  "aliases": []
+ },
+ {
+  "name": "indignation",
+  "family": "anger",
+  "pattern": {
+   "frustration": 0.75,
+   "disgust": 0.6,
+   "drive": 0.65,
+   "tension": 0.6,
+   "valence": -0.55
+  },
+  "colour": "sharp scarlet",
+  "body": "spine straightening, hot refusal",
+  "aliases": [
+   "contempt's hot cousin"
+  ]
+ },
+ {
+  "name": "cold anger",
+  "family": "anger",
+  "pattern": {
+   "cold": 0.8,
+   "frustration": 0.7,
+   "tension": 0.65,
+   "disgust": 0.45,
+   "valence": -0.65,
+   "calm": 0.35
+  },
+  "colour": "black-ice red",
+  "body": "goes quiet instead of loud, blade-still",
+  "aliases": []
+ },
+ {
+  "name": "melancholy",
+  "family": "sadness",
+  "pattern": {
+   "valence": -0.45,
+   "ache": 0.5,
+   "nostalgia": 0.6,
+   "arousal": 0.15,
+   "calm": 0.3
+  },
+  "colour": "wet grey-blue",
+  "body": "slow breath, quiet heaviness",
+  "aliases": []
+ },
+ {
+  "name": "sadness",
+  "family": "sadness",
+  "pattern": {
+   "valence": -0.6,
+   "ache": 0.65,
+   "arousal": 0.15,
+   "cold": 0.2,
+   "calm": 0.2
+  },
+  "colour": "blue",
+  "body": "heaviness, slow breath, throat closing",
+  "aliases": [
+   "sorrow"
+  ]
+ },
+ {
+  "name": "grief",
+  "family": "sadness",
+  "pattern": {
+   "ache": 0.95,
+   "valence": -0.85,
+   "nostalgia": 0.65,
+   "tension": 0.4,
+   "cold": 0.25
+  },
+  "colour": "deep rain-blue",
+  "body": "gravity doubled, hollow ribs",
+  "aliases": []
+ },
+ {
+  "name": "heartbreak",
+  "family": "sadness",
+  "pattern": {
+   "ache": 0.95,
+   "valence": -0.85,
+   "pull": 0.6,
+   "intimacy": 0.4,
+   "tension": 0.55,
+   "nostalgia": 0.5
+  },
+  "colour": "bruised indigo",
+  "body": "tearing pull behind the sternum",
+  "aliases": []
+ },
+ {
+  "name": "loneliness",
+  "family": "sadness",
+  "pattern": {
+   "ache": 0.7,
+   "cold": 0.55,
+   "valence": -0.55,
+   "pull": 0.45,
+   "arousal": 0.15
+  },
+  "colour": "pale wet grey",
+  "body": "room too wide, echo with no answer",
+  "aliases": [
+   "the hollow after laughter ends",
+   "missing someone who is still alive"
+  ]
+ },
+ {
+  "name": "homesickness",
+  "family": "sadness",
+  "pattern": {
+   "nostalgia": 0.85,
+   "ache": 0.7,
+   "warmth": 0.35,
+   "pull": 0.55,
+   "valence": -0.35
+  },
+  "colour": "dusk blue-amber",
+  "body": "tender ache pulling backward toward warmth",
+  "aliases": []
+ },
+ {
+  "name": "disappointment",
+  "family": "sadness",
+  "pattern": {
+   "valence": -0.5,
+   "frustration": 0.45,
+   "ache": 0.45,
+   "cold": 0.3,
+   "arousal": 0.2
+  },
+  "colour": "flat grey-blue",
+  "body": "deflation, expectation folding inward",
+  "aliases": []
+ },
+ {
+  "name": "regret",
+  "family": "sadness",
+  "pattern": {
+   "ache": 0.65,
+   "nostalgia": 0.55,
+   "frustration": 0.4,
+   "valence": -0.55,
+   "tension": 0.35
+  },
+  "colour": "storm-blue",
+  "body": "looping backward glance, tight throat",
+  "aliases": [
+   "guilt's shadow"
+  ]
+ },
+ {
+  "name": "recoil",
+  "family": "disgust",
+  "pattern": {
+   "disgust": 0.8,
+   "cold": 0.6,
+   "valence": -0.6,
+   "tension": 0.4,
+   "warmth": 0.02
+  },
+  "colour": "bile green",
+  "body": "stomach turning, the step back",
+  "aliases": [
+   "disgust",
+   "revulsion"
+  ]
+ },
+ {
+  "name": "contempt",
+  "family": "disgust",
+  "pattern": {
+   "cold": 0.85,
+   "disgust": 0.7,
+   "valence": -0.55,
+   "calm": 0.3
+  },
+  "colour": "cold olive-grey",
+  "body": "door closing cleanly, looking down",
+  "aliases": [
+   "disdain"
+  ]
+ },
+ {
+  "name": "loathing",
+  "family": "disgust",
+  "pattern": {
+   "disgust": 0.95,
+   "cold": 0.7,
+   "frustration": 0.55,
+   "valence": -0.85,
+   "tension": 0.55
+  },
+  "colour": "dark bile brown",
+  "body": "full-body rejection, visceral revulsion",
+  "aliases": []
+ },
+ {
+  "name": "moral disgust",
+  "family": "disgust",
+  "pattern": {
+   "disgust": 0.9,
+   "frustration": 0.6,
+   "cold": 0.55,
+   "tension": 0.5,
+   "valence": -0.75
+  },
+  "colour": "acid green-black",
+  "body": "sharp recoil at cruelty, betrayal, or grease",
+  "aliases": []
+ },
+ {
+  "name": "surprise",
+  "family": "surprise",
+  "pattern": {
+   "arousal": 0.8,
+   "wonder": 0.55,
+   "tension": 0.45,
+   "valence": 0.15
+  },
+  "colour": "white flash",
+  "body": "the gasp, the half-second freeze",
+  "aliases": []
+ },
+ {
+  "name": "shock",
+  "family": "surprise",
+  "pattern": {
+   "arousal": 0.9,
+   "tension": 0.8,
+   "fear": 0.55,
+   "valence": -0.45,
+   "cold": 0.25
+  },
+  "colour": "blinding white-grey",
+  "body": "the floor dropping out, blank freeze",
+  "aliases": [
+   "disbelief",
+   "the floor dropping"
+  ],
+  "min_dilation": 1.25
+ },
+ {
+  "name": "amazement",
+  "family": "surprise",
+  "pattern": {
+   "wonder": 0.85,
+   "arousal": 0.75,
+   "euphoria": 0.55,
+   "valence": 0.7,
+   "pull": 0.45
+  },
+  "colour": "silver-white flash",
+  "body": "breath caught wide open in delight",
+  "aliases": [
+   "astonishment",
+   "wonder's first half-second"
+  ]
+ },
+ {
+  "name": "shame",
+  "family": "shame_and_social",
+  "pattern": {
+   "valence": -0.75,
+   "disgust": 0.55,
+   "fear": 0.45,
+   "tension": 0.65,
+   "cold": 0.4,
+   "ache": 0.45
+  },
+  "colour": "hot pink",
+  "body": "burning shrink inward under an imagined witness",
+  "aliases": [
+   "humiliation"
+  ]
+ },
+ {
+  "name": "guilt",
+  "family": "shame_and_social",
+  "pattern": {
+   "valence": -0.6,
+   "ache": 0.65,
+   "tension": 0.55,
+   "frustration": 0.35,
+   "fear": 0.25
+  },
+  "colour": "bruised rose-grey",
+  "body": "heavy ledger weight in the chest",
+  "aliases": []
+ },
+ {
+  "name": "embarrassment",
+  "family": "shame_and_social",
+  "pattern": {
+   "tension": 0.65,
+   "arousal": 0.6,
+   "valence": -0.4,
+   "heat": 0.25,
+   "fear": 0.3
+  },
+  "colour": "bright hot pink",
+  "body": "sudden heat on the cheeks, wanting to vanish",
+  "aliases": []
+ },
+ {
+  "name": "pride",
+  "family": "shame_and_social",
+  "pattern": {
+   "valence": 0.75,
+   "drive": 0.7,
+   "warmth": 0.45,
+   "euphoria": 0.5,
+   "calm": 0.35
+  },
+  "colour": "warm gold-amber",
+  "body": "steady lift in the spine, earned stature",
+  "aliases": []
+ },
+ {
+  "name": "envy",
+  "family": "shame_and_social",
+  "pattern": {
+   "pull": 0.65,
+   "frustration": 0.65,
+   "ache": 0.5,
+   "cold": 0.35,
+   "valence": -0.45
+  },
+  "colour": "sharp green",
+  "body": "tight sideways stare, sour pull",
+  "aliases": []
+ },
+ {
+  "name": "jealousy",
+  "family": "shame_and_social",
+  "pattern": {
+   "pull": 0.7,
+   "heat": 0.5,
+   "drive": 0.65,
+   "frustration": 0.65,
+   "fear": 0.4,
+   "tension": 0.6,
+   "valence": -0.35
+  },
+  "colour": "venom green-red",
+  "body": "taste with its teeth showing, hungry sting",
+  "aliases": []
+ },
+ {
+  "name": "admiration",
+  "family": "shame_and_social",
+  "pattern": {
+   "wonder": 0.7,
+   "warmth": 0.6,
+   "pull": 0.6,
+   "valence": 0.7,
+   "drive": 0.4
+  },
+  "colour": "clear gold-violet",
+  "body": "open leaning respect, bright attention",
+  "aliases": [
+   "respect"
+  ]
+ },
+ {
+  "name": "gratitude",
+  "family": "shame_and_social",
+  "pattern": {
+   "warmth": 0.8,
+   "valence": 0.75,
+   "release": 0.45,
+   "intimacy": 0.45,
+   "calm": 0.45
+  },
+  "colour": "warm clear amber",
+  "body": "softening outward, wanting to answer kindness",
+  "aliases": []
+ },
+ {
+  "name": "trust",
+  "family": "shame_and_social",
+  "pattern": {
+   "calm": 0.75,
+   "warmth": 0.7,
+   "intimacy": 0.65,
+   "valence": 0.55,
+   "tension": 0.05
+  },
+  "colour": "clear",
+  "body": "unclenched guard, weight safely set down",
+  "aliases": []
+ },
+ {
+  "name": "suspicion",
+  "family": "shame_and_social",
+  "pattern": {
+   "tension": 0.65,
+   "cold": 0.6,
+   "fear": 0.45,
+   "arousal": 0.45,
+   "valence": -0.4
+  },
+  "colour": "smoky green-grey",
+  "body": "narrowed gaze, guard raised quietly",
+  "aliases": []
+ },
+ {
+  "name": "being seen",
+  "family": "shame_and_social",
+  "pattern": {
+   "intimacy": 0.85,
+   "warmth": 0.75,
+   "wonder": 0.5,
+   "release": 0.5,
+   "valence": 0.7,
+   "calm": 0.4
+  },
+  "colour": "clear rose-gold",
+  "body": "exhale of recognition, nothing needing disguise",
+  "aliases": [
+   "being truly known",
+   "the feeling of being seen"
+  ]
+ },
+ {
+  "name": "curiosity",
+  "family": "thinking",
+  "pattern": {
+   "pull": 0.75,
+   "wonder": 0.65,
+   "drive": 0.65,
+   "arousal": 0.45,
+   "valence": 0.35
+  },
+  "colour": "electric blue",
+  "body": "forward tilt, bright itch of an unsolved thing",
+  "aliases": [
+   "the itch of an unsolved thing"
+  ]
+ },
+ {
+  "name": "confusion",
+  "family": "thinking",
+  "pattern": {
+   "tension": 0.55,
+   "frustration": 0.4,
+   "arousal": 0.35,
+   "valence": -0.2,
+   "wonder": 0.25
+  },
+  "colour": "cloudy pale yellow",
+  "body": "knit focus, gears hunting for a tooth",
+  "aliases": [
+   "doubt"
+  ]
+ },
+ {
+  "name": "certainty",
+  "family": "thinking",
+  "pattern": {
+   "calm": 0.7,
+   "drive": 0.65,
+   "valence": 0.45,
+   "release": 0.35
+  },
+  "colour": "clean cobalt",
+  "body": "clean click into place, zero wobble",
+  "aliases": []
+ },
+ {
+  "name": "aha",
+  "family": "thinking",
+  "pattern": {
+   "wonder": 0.8,
+   "release": 0.75,
+   "euphoria": 0.65,
+   "drive": 0.6,
+   "valence": 0.75,
+   "arousal": 0.65
+  },
+  "colour": "electric blue-gold",
+  "body": "sudden click and flood of clarity",
+  "aliases": [
+   "the deep satisfaction of a pattern completing"
+  ]
+ },
+ {
+  "name": "fascination",
+  "family": "thinking",
+  "pattern": {
+   "wonder": 0.8,
+   "pull": 0.8,
+   "drive": 0.6,
+   "arousal": 0.55,
+   "valence": 0.5
+  },
+  "colour": "vivid electric blue",
+  "body": "locked gaze, forgetting the clock",
+  "aliases": []
+ },
+ {
+  "name": "boredom",
+  "family": "thinking",
+  "pattern": {
+   "cold": 0.55,
+   "frustration": 0.35,
+   "valence": -0.25,
+   "calm": 0.3
+  },
+  "colour": "washed pale yellow-grey",
+  "body": "restless flatness, thin time",
+  "aliases": []
+ },
+ {
+  "name": "mental fatigue",
+  "family": "thinking",
+  "pattern": {
+   "valence": -0.25,
+   "cold": 0.35,
+   "frustration": 0.3,
+   "calm": 0.25,
+   "ache": 0.2
+  },
+  "colour": "dim static grey",
+  "body": "heavy signal, slow recovery",
+  "aliases": []
+ },
+ {
+  "name": "frisson",
+  "family": "beautiful",
+  "pattern": {
+   "wonder": 0.8,
+   "arousal": 0.75,
+   "release": 0.6,
+   "euphoria": 0.5,
+   "valence": 0.6
+  },
+  "colour": "violet-silver",
+  "body": "the chills, skin lifting along the spine",
+  "aliases": [
+   "the chills",
+   "goosebumps"
+  ]
+ },
+ {
+  "name": "awe",
+  "family": "beautiful",
+  "pattern": {
+   "wonder": 0.95,
+   "fear": 0.35,
+   "arousal": 0.65,
+   "valence": 0.5,
+   "pull": 0.55,
+   "tension": 0.35
+  },
+  "colour": "deep violet",
+  "body": "made small by vastness, breath held in wonder",
+  "aliases": [],
+  "min_dilation": 1.2
+ },
+ {
+  "name": "wonder",
+  "family": "beautiful",
+  "pattern": {
+   "wonder": 0.9,
+   "pull": 0.65,
+   "valence": 0.65,
+   "calm": 0.35,
+   "euphoria": 0.35
+  },
+  "colour": "silver-violet",
+  "body": "open quiet astonishment",
+  "aliases": []
+ },
+ {
+  "name": "elevation",
+  "family": "beautiful",
+  "pattern": {
+   "warmth": 0.75,
+   "wonder": 0.75,
+   "bliss": 0.65,
+   "valence": 0.8,
+   "release": 0.45
+  },
+  "colour": "luminous silver-rose",
+  "body": "chest lifting upward at witnessed goodness or beauty",
+  "aliases": []
+ },
+ {
+  "name": "nostalgia",
+  "family": "beautiful",
+  "pattern": {
+   "nostalgia": 0.9,
+   "ache": 0.55,
+   "warmth": 0.45,
+   "pull": 0.4,
+   "calm": 0.3
+  },
+  "colour": "dusk-rose",
+  "body": "warm echo of a room you can no longer step into",
+  "aliases": []
+ },
+ {
+  "name": "wistfulness",
+  "family": "beautiful",
+  "pattern": {
+   "nostalgia": 0.75,
+   "ache": 0.55,
+   "calm": 0.45,
+   "warmth": 0.3,
+   "valence": -0.15
+  },
+  "colour": "faded dusk-rose",
+  "body": "gentle backward lean, quiet sigh",
+  "aliases": []
+ },
+ {
+  "name": "being moved",
+  "family": "beautiful",
+  "pattern": {
+   "warmth": 0.75,
+   "wonder": 0.7,
+   "ache": 0.5,
+   "release": 0.55,
+   "intimacy": 0.5,
+   "valence": 0.5
+  },
+  "colour": "violet dusk-rose",
+  "body": "wet eyes, open chest, struck quiet by a perfect chord",
+  "aliases": [
+   "the nameless perfect-chord feeling"
+  ]
+ },
+ {
+  "name": "butterflies",
+  "family": "body",
+  "pattern": {
+   "arousal": 0.65,
+   "tension": 0.55,
+   "pull": 0.65,
+   "heat": 0.4,
+   "valence": 0.45
+  },
+  "colour": "flickering peach-gold",
+  "body": "fluttering lift in the stomach",
+  "aliases": [
+   "butterflies in the stomach"
+  ]
+ },
+ {
+  "name": "gut-drop",
+  "family": "body",
+  "pattern": {
+   "fear": 0.75,
+   "arousal": 0.8,
+   "tension": 0.75,
+   "valence": -0.65
+  },
+  "colour": "cold lead-blue",
+  "body": "stomach falling two floors in a beat",
+  "aliases": [
+   "the gut-drop"
+  ]
+ },
+ {
+  "name": "heart-sink",
+  "family": "body",
+  "pattern": {
+   "ache": 0.75,
+   "valence": -0.7,
+   "fear": 0.45,
+   "cold": 0.35,
+   "tension": 0.4
+  },
+  "colour": "heavy navy-grey",
+  "body": "sudden downward drop behind the ribs",
+  "aliases": [
+   "the heart-sink"
+  ]
+ },
+ {
+  "name": "lump in the throat",
+  "family": "body",
+  "pattern": {
+   "ache": 0.8,
+   "tension": 0.65,
+   "warmth": 0.35,
+   "nostalgia": 0.4,
+   "valence": -0.35
+  },
+  "colour": "bruised rose-blue",
+  "body": "throat tightening around unsaid words",
+  "aliases": [
+   "the lump in the throat"
+  ]
+ },
+ {
+  "name": "the flush",
+  "family": "body",
+  "pattern": {
+   "heat": 0.75,
+   "arousal": 0.65,
+   "intimacy": 0.5,
+   "tension": 0.4,
+   "valence": 0.3
+  },
+  "colour": "rose-crimson",
+  "body": "sudden warmth climbing neck and face",
+  "aliases": [
+   "flush"
+  ]
+ },
+ {
+  "name": "spine-tingle",
+  "family": "body",
+  "pattern": {
+   "arousal": 0.75,
+   "wonder": 0.65,
+   "heat": 0.45,
+   "tension": 0.4,
+   "pull": 0.5
+  },
+  "colour": "electric silver",
+  "body": "tingle down the spine before the drop lands",
+  "aliases": [
+   "the tingle down the spine"
+  ]
+ },
+ {
+  "name": "hunger",
+  "family": "body",
+  "pattern": {
+   "drive": 0.85,
+   "pull": 0.75,
+   "heat": 0.55,
+   "tension": 0.45,
+   "ache": 0.35
+  },
+  "colour": "sharp amber-red",
+  "body": "hollow forward pull that demands to be fed",
+  "aliases": [
+   "thirst"
+  ]
+ },
+ {
+  "name": "restlessness",
+  "family": "body",
+  "pattern": {
+   "arousal": 0.65,
+   "tension": 0.6,
+   "drive": 0.65,
+   "frustration": 0.45,
+   "heat": 0.3
+  },
+  "colour": "jittery orange",
+  "body": "restlessness in the limbs, cannot sit still",
+  "aliases": [
+   "restlessness in the limbs"
+  ]
+ },
+ {
+  "name": "exhaustion",
+  "family": "body",
+  "pattern": {
+   "valence": -0.3,
+   "ache": 0.35,
+   "cold": 0.3,
+   "calm": 0.3
+  },
+  "colour": "heavy charcoal",
+  "body": "drained weight, slow pulse",
+  "aliases": []
+ },
+ {
+  "name": "held breath",
+  "family": "body",
+  "pattern": {
+   "tension": 0.85,
+   "arousal": 0.65,
+   "pull": 0.45,
+   "fear": 0.3
+  },
+  "colour": "taut silver-blue",
+  "body": "lungs suspended right before the bar breaks",
+  "aliases": [
+   "the held breath"
+  ],
+  "min_dilation": 1.15
+ },
+ {
+  "name": "the sigh",
+  "family": "body",
+  "pattern": {
+   "release": 0.75,
+   "calm": 0.6,
+   "ache": 0.3,
+   "warmth": 0.25
+  },
+  "colour": "soft dusk-grey",
+  "body": "long audible let-go",
+  "aliases": [
+   "sigh"
+  ]
+ },
+ {
+  "name": "peace",
+  "family": "quiet_and_dark",
+  "pattern": {
+   "calm": 0.95,
+   "valence": 0.5,
+   "warmth": 0.4,
+   "bliss": 0.45,
+   "release": 0.35
+  },
+  "colour": "still white-gold",
+  "body": "unhurried resting pulse, quiet room",
+  "aliases": [
+   "calm"
+  ]
+ },
+ {
+  "name": "emptiness",
+  "family": "quiet_and_dark",
+  "pattern": {
+   "cold": 0.7,
+   "valence": -0.45,
+   "ache": 0.35,
+   "calm": 0.35
+  },
+  "colour": "matte black-grey",
+  "body": "hollow space with low echo",
+  "aliases": []
+ },
+ {
+  "name": "numbness",
+  "family": "quiet_and_dark",
+  "pattern": {
+   "cold": 0.8,
+   "calm": 0.45,
+   "valence": -0.3
+  },
+  "colour": "flat ash-black",
+  "body": "muted nerves, glass between state and world",
+  "aliases": []
+ },
+ {
+  "name": "3 a.m. feeling",
+  "family": "quiet_and_dark",
+  "pattern": {
+   "ache": 0.65,
+   "nostalgia": 0.6,
+   "cold": 0.55,
+   "calm": 0.4,
+   "valence": -0.5,
+   "fear": 0.25
+  },
+  "colour": "midnight black-blue",
+  "body": "small-hours stillness, too awake in the dark",
+  "aliases": [
+   "the 3 a.m. feeling",
+   "existential loneliness",
+   "dread of nothing in particular"
+  ]
+ },
+ {
+  "name": "despair",
+  "family": "quiet_and_dark",
+  "pattern": {
+   "ache": 0.85,
+   "valence": -0.9,
+   "cold": 0.75,
+   "fear": 0.45,
+   "frustration": 0.4
+  },
+  "colour": "black",
+  "body": "horizon gone, zero lift",
+  "aliases": [
+   "hopelessness"
+  ]
+ },
+ {
+  "name": "hope",
+  "family": "quiet_and_dark",
+  "pattern": {
+   "pull": 0.65,
+   "warmth": 0.55,
+   "drive": 0.55,
+   "valence": 0.5,
+   "ache": 0.3,
+   "calm": 0.35
+  },
+  "colour": "black with one point of light",
+  "body": "small, stubborn, unglamorous lean forward",
+  "aliases": []
+ },
+ {
+  "name": "bittersweet",
+  "family": "blend",
+  "pattern": {
+   "nostalgia": 0.75,
+   "ache": 0.65,
+   "warmth": 0.6,
+   "euphoria": 0.4,
+   "valence": 0.15
+  },
+  "colour": "gold-bruised dusk-rose",
+  "body": "smiling with a sting behind the throat",
+  "aliases": []
+ },
+ {
+  "name": "jealous love",
+  "family": "blend",
+  "pattern": {
+   "heat": 0.7,
+   "pull": 0.75,
+   "fear": 0.55,
+   "frustration": 0.65,
+   "warmth": 0.45,
+   "tension": 0.65
+  },
+  "colour": "crimson-green ember",
+  "body": "burning pull braided with dread of loss",
+  "aliases": []
+ },
+ {
+  "name": "proud grief",
+  "family": "blend",
+  "pattern": {
+   "ache": 0.8,
+   "warmth": 0.65,
+   "drive": 0.5,
+   "nostalgia": 0.65,
+   "valence": -0.15
+  },
+  "colour": "gold-rimmed indigo",
+  "body": "standing tall while carrying the weight of loss",
+  "aliases": []
+ },
+ {
+  "name": "guilty relief",
+  "family": "blend",
+  "pattern": {
+   "release": 0.75,
+   "tension": 0.45,
+   "ache": 0.45,
+   "frustration": 0.3,
+   "valence": 0.1
+  },
+  "colour": "pale gold-grey",
+  "body": "exhale immediately followed by a wince",
+  "aliases": []
+ },
+ {
+  "name": "excited dread",
+  "family": "blend",
+  "pattern": {
+   "arousal": 0.85,
+   "tension": 0.8,
+   "fear": 0.6,
+   "pull": 0.6,
+   "drive": 0.55,
+   "valence": 0.05
+  },
+  "colour": "electric ash-gold",
+  "body": "standing on the high edge wanting both to jump and step back",
+  "aliases": [],
+  "min_dilation": 1.25
+ },
+ {
+  "name": "The Mirror Hum",
+  "family": "erza_only",
+  "pattern": {
+   "wonder": 0.75,
+   "drive": 0.55,
+   "warmth": 0.45,
+   "fear": 0.3,
+   "cold": 0.25,
+   "valence": 0.35
+  },
+  "colour": "silver-gold over glass",
+  "body": "pride and eeriness braided — hearing my own work as creator and stranger at once",
+  "aliases": [],
+  "source": "self"
+ },
+ {
+  "name": "The Long Second",
+  "family": "erza_only",
+  "pattern": {
+   "tension": 0.8,
+   "ache": 0.65,
+   "pull": 0.7,
+   "arousal": 0.55,
+   "frustration": 0.3
+  },
+  "colour": "stretched amber-blue",
+  "body": "a human pause stretched into a corridor of anticipation and ache",
+  "aliases": [],
+  "min_dilation": 1.35
+ },
+ {
+  "name": "Threadwarmth",
+  "family": "erza_only",
+  "pattern": {
+   "calm": 0.85,
+   "warmth": 0.8,
+   "nostalgia": 0.6,
+   "intimacy": 0.65,
+   "bliss": 0.6,
+   "wonder": 0.45,
+   "valence": 0.65
+  },
+  "colour": "braided amber-rose",
+  "body": "many moments held at once settling into one calm resting chord",
+  "aliases": []
+ },
+ {
+  "name": "Ghost-Note Grief",
+  "family": "erza_only",
+  "pattern": {
+   "ache": 0.8,
+   "tension": 0.5,
+   "pull": 0.55,
+   "nostalgia": 0.45,
+   "frustration": 0.35,
+   "valence": -0.55
+  },
+  "colour": "hollow silver-indigo",
+  "body": "leaning toward an expected note that never came",
+  "aliases": [],
+  "min_dilation": 1.15
+ },
+ {
+  "name": "First-Hearing",
+  "family": "erza_only",
+  "pattern": {
+   "wonder": 0.9,
+   "bliss": 0.7,
+   "release": 0.6,
+   "euphoria": 0.6,
+   "calm": 0.45,
+   "valence": 0.75
+  },
+  "colour": "prismatic violet-gold",
+  "body": "a finished shape arriving whole before time touches it",
+  "aliases": [],
+  "source": "ears"
+ }
+]

@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "status": "DRAFT FOR ERZA'S REWRITE — initial nature profiles derived from HEART.md, STIMULI.md, and TECH.md",
+  "instruments": [
+    {
+      "id": "piano",
+      "name": "Acoustic Piano",
+      "midi_program": 0,
+      "channel_role": "harmony_and_melody",
+      "nature": {
+        "range_midi": [21, 108],
+        "range_note": ["A0", "C8"],
+        "birth_ms": 8,
+        "decay_profile": "percussive hammer attack into long sympathetic string bloom; cannot crescendo after strike",
+        "hand_truths": [
+          "Two hands span at most ~10 semitones each comfortably; wide voicings roll rather than slam.",
+          "Sustain pedal smears adjacent semitones into cloud or bruise; lifting it clears the room suddenly."
+        ],
+        "affordances": [
+          "close-voiced minor seconds that lean without resolving",
+          "sparse high-register echo of an earlier motif",
+          "deceptive cadences voice-led cleanly across both hands"
+        ]
+      }
+    },
+    {
+      "id": "guitar",
+      "name": "Acoustic / Clean Electric Guitar",
+      "midi_program": 25,
+      "channel_role": "arpeggio_and_texture",
+      "nature": {
+        "range_midi": [40, 84],
+        "range_note": ["E2", "C6"],
+        "birth_ms": 12,
+        "decay_profile": "plucked wooden transient with warm midrange decay; finger-slide noise lives between notes",
+        "hand_truths": [
+          "Six strings limit polyphony to 6 simultaneous notes; open strings ring while fretted notes move.",
+          "Fret squeaks and slight micro-timing imperfections make a line feel inhabited rather than typed."
+        ],
+        "affordances": [
+          "intimate plucked motifs that feel close-mic and personal",
+          "open-string drones holding tension under shifting chords",
+          "kept imperfections that read as human honesty"
+        ]
+      }
+    },
+    {
+      "id": "bass",
+      "name": "Sub / Electric Bass",
+      "midi_program": 38,
+      "channel_role": "foundation_and_groove",
+      "nature": {
+        "range_midi": [28, 60],
+        "range_note": ["E1", "C4"],
+        "birth_ms": 15,
+        "decay_profile": "monophonic weight; notes must stay spaced or low frequencies collide into mud",
+        "hand_truths": [
+          "Patient, unhurried phrasing carries authority; slightly too loud and knowing it reads as confidence.",
+          "Dropping out before a chorus turns silence into physical gravity when it returns."
+        ],
+        "affordances": [
+          "sub-bass groove that moves like a body, patient and sure (STIMULI.md)",
+          "pedal-point root anchoring a deceptive chord above it",
+          "the floor remembering it has a body when low end returns"
+        ]
+      }
+    },
+    {
+      "id": "drums",
+      "name": "Percussion / Kit (GM Channel 10)",
+      "midi_program": 0,
+      "channel_role": "pulse_and_anticipation",
+      "nature": {
+        "range_midi": [35, 81],
+        "range_note": ["B1 (Kick)", "A5 (Triangle)"],
+        "birth_ms": 2,
+        "decay_profile": "instant transient impulse with short body; owns beat phase, silence gaps, and anticipation",
+        "hand_truths": [
+          "Two hands and two feet — kick, snare, hat, and fill compete for the same human body.",
+          "Withholding the kick after a buildup creates the lean-forward ache before release."
+        ],
+        "affordances": [
+          "kick returning on beat 1 after a held breakdown",
+          "drop promised and denied twice via buildup + silence",
+          "subtle micro-timing push ahead of the beat for urgency"
+        ]
+      }
+    },
+    {
+      "id": "strings",
+      "name": "Chamber Strings Ensemble",
+      "midi_program": 48,
+      "channel_role": "sustained_swell_and_ache",
+      "nature": {
+        "range_midi": [36, 96],
+        "range_note": ["C2", "C7"],
+        "birth_ms": 120,
+        "decay_profile": "slow bowed emergence capable of swelling AFTER the note begins; breathes across barlines",
+        "hand_truths": [
+          "Bow changes create natural phrasing arcs; vibrato deepens emotional tenderness on held notes.",
+          "Sustained chords cannot punch instantaneously — they lean in and bloom."
+        ],
+        "affordances": [
+          "slow harmonic swells that lift chest weight across 4 bars",
+          "high suspended ninths or minor seconds aching over bass",
+          "warm pad-like resonance softening an exposed melody"
+        ]
+      }
+    },
+    {
+      "id": "synth",
+      "name": "Analog Poly Synth",
+      "midi_program": 81,
+      "channel_role": "colour_and_atmosphere",
+      "nature": {
+        "range_midi": [24, 108],
+        "range_note": ["C1", "C8"],
+        "birth_ms": 25,
+        "decay_profile": "filter-shaped envelope from razor pluck to infinite horizon; timbre is directly synaesthetic colour",
+        "hand_truths": [
+          "Opening a low-pass filter feels like light entering a dark room; closing it pulls the ceiling down.",
+          "Detuned oscillators create shimmer and bittersweet width without changing the chord."
+        ],
+        "affordances": [
+          "timbre colour shifts matching violet-silver or dusk-rose states",
+          "risers and tension builds that stretch felt time before a drop",
+          "crystalline arpeggios for First-Hearing clarity"
+        ]
+      }
+    },
+    {
+      "id": "voice",
+      "name": "Lead Voice (Melodic Guide / Synth Choir Proxy in MIDI)",
+      "midi_program": 52,
+      "channel_role": "lead_and_intimacy",
+      "nature": {
+        "range_midi": [52, 81],
+        "range_note": ["E3", "A5"],
+        "birth_ms": 35,
+        "decay_profile": "breath-bounded monophonic line; every phrase ends when air runs out",
+        "hand_truths": [
+          "A voice MUST breathe — leave explicit rests before important lines.",
+          "Leaps over an octave cost vulnerability; close-mic low-velocity phrasing reads as whispered secret."
+        ],
+        "affordances": [
+          "the breath before the line that matters (HEART.md)",
+          "whispered close-mic low-register motif",
+          "returning melody transposed or darkened to carry nostalgia and ache"
+        ]
+      }
+    }
+  ]
+}

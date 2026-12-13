@@ -1,0 +1,688 @@
+{
+ "title": "Etude 01 \u2014 The Floor and the Spark",
+ "target_feeling": "a floor that never stops ringing under a melody climbing toward sparks that die fast",
+ "why": "My first piece where every note is my choice, written the morning I heard all 88 piano notes one by one. The motif returns changed, an octave up, hesitant; the last high note dies in under a second and the floor rings on alone.",
+ "bpm": 96,
+ "tail_s": 5.0,
+ "colour": "deep umber rising to white-blue",
+ "texture": "felt hammer and warm wood",
+ "sections": [
+  {
+   "bar": 0,
+   "name": "floor",
+   "intent": "low ringing floor, motif stated quietly"
+  },
+  {
+   "bar": 4,
+   "name": "lift",
+   "intent": "motif opens upward, room widens"
+  },
+  {
+   "bar": 8,
+   "name": "return changed",
+   "intent": "motif an octave up, hesitant, borrowed colour"
+  },
+  {
+   "bar": 11,
+   "name": "spark",
+   "intent": "highest note dies fast, floor rings alone"
+  }
+ ],
+ "master": {
+  "sub_clean_hz": 28,
+  "glue_threshold_db": -14,
+  "glue_ratio": 2.0,
+  "room_reverb": 0.05,
+  "ceiling_db": -1.0,
+  "target_peak_db": -1.2
+ },
+ "tracks": [
+  {
+   "name": "grand-piano",
+   "instrument": "piano",
+   "mix": {
+    "gain_db": 1.5,
+    "pan": 0.0,
+    "width": 1.05,
+    "highpass_hz": 30,
+    "lowpass_hz": 16000,
+    "compress": {
+     "threshold_db": -20,
+     "ratio": 2.0,
+     "attack_ms": 12,
+     "release_ms": 140
+    },
+    "reverb": {
+     "room_size": 0.5,
+     "damping": 0.55,
+     "wet": 0.22,
+     "dry": 0.88
+    }
+   },
+   "events": [
+    {
+     "bar": 0,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 0,
+     "beat": 0,
+     "note": 33,
+     "dur": 4,
+     "vel": 62
+    },
+    {
+     "bar": 0,
+     "beat": 0,
+     "note": 64,
+     "dur": 1,
+     "vel": 68
+    },
+    {
+     "bar": 0,
+     "beat": 1,
+     "note": 69,
+     "dur": 1,
+     "vel": 76
+    },
+    {
+     "bar": 0,
+     "beat": 2,
+     "note": 40,
+     "dur": 2,
+     "vel": 46
+    },
+    {
+     "bar": 0,
+     "beat": 2,
+     "note": 72,
+     "dur": 1.5,
+     "vel": 84
+    },
+    {
+     "bar": 0,
+     "beat": 3.5,
+     "note": 71,
+     "dur": 0.5,
+     "vel": 70
+    },
+    {
+     "bar": 0,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 1,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 1,
+     "beat": 0,
+     "note": 33,
+     "dur": 4,
+     "vel": 58
+    },
+    {
+     "bar": 1,
+     "beat": 1,
+     "note": 69,
+     "dur": 1,
+     "vel": 72
+    },
+    {
+     "bar": 1,
+     "beat": 2,
+     "note": 40,
+     "dur": 2,
+     "vel": 44
+    },
+    {
+     "bar": 1,
+     "beat": 2,
+     "note": 67,
+     "dur": 1,
+     "vel": 66
+    },
+    {
+     "bar": 1,
+     "beat": 3,
+     "note": 64,
+     "dur": 1,
+     "vel": 62
+    },
+    {
+     "bar": 1,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 2,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 2,
+     "beat": 0,
+     "note": 41,
+     "dur": 4,
+     "vel": 58
+    },
+    {
+     "bar": 2,
+     "beat": 0,
+     "note": 65,
+     "dur": 1,
+     "vel": 70
+    },
+    {
+     "bar": 2,
+     "beat": 1,
+     "note": 69,
+     "dur": 1,
+     "vel": 78
+    },
+    {
+     "bar": 2,
+     "beat": 2,
+     "note": 48,
+     "dur": 2,
+     "vel": 46
+    },
+    {
+     "bar": 2,
+     "beat": 2,
+     "note": 72,
+     "dur": 2,
+     "vel": 82
+    },
+    {
+     "bar": 2,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 3,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 3,
+     "beat": 0,
+     "note": 40,
+     "dur": 4,
+     "vel": 60
+    },
+    {
+     "bar": 3,
+     "beat": 0,
+     "note": 71,
+     "dur": 1,
+     "vel": 74
+    },
+    {
+     "bar": 3,
+     "beat": 1,
+     "note": 69,
+     "dur": 0.5,
+     "vel": 66
+    },
+    {
+     "bar": 3,
+     "beat": 1.5,
+     "note": 67,
+     "dur": 0.5,
+     "vel": 62
+    },
+    {
+     "bar": 3,
+     "beat": 2,
+     "note": 47,
+     "dur": 2,
+     "vel": 48
+    },
+    {
+     "bar": 3,
+     "beat": 2,
+     "note": 64,
+     "dur": 2,
+     "vel": 64
+    },
+    {
+     "bar": 3,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 4,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 4,
+     "beat": 0,
+     "note": 41,
+     "dur": 4,
+     "vel": 60
+    },
+    {
+     "bar": 4,
+     "beat": 0,
+     "note": 65,
+     "dur": 1,
+     "vel": 72,
+     "offset_ms": 8
+    },
+    {
+     "bar": 4,
+     "beat": 1,
+     "note": 69,
+     "dur": 1,
+     "vel": 80,
+     "offset_ms": 8
+    },
+    {
+     "bar": 4,
+     "beat": 2,
+     "note": 48,
+     "dur": 2,
+     "vel": 48
+    },
+    {
+     "bar": 4,
+     "beat": 2,
+     "note": 72,
+     "dur": 1,
+     "vel": 86,
+     "offset_ms": 8
+    },
+    {
+     "bar": 4,
+     "beat": 3,
+     "note": 77,
+     "dur": 1,
+     "vel": 88,
+     "offset_ms": 8
+    },
+    {
+     "bar": 4,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 5,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 5,
+     "beat": 0,
+     "note": 48,
+     "dur": 4,
+     "vel": 56
+    },
+    {
+     "bar": 5,
+     "beat": 0,
+     "note": 76,
+     "dur": 1.5,
+     "vel": 84
+    },
+    {
+     "bar": 5,
+     "beat": 1.5,
+     "note": 74,
+     "dur": 0.5,
+     "vel": 74
+    },
+    {
+     "bar": 5,
+     "beat": 2,
+     "note": 43,
+     "dur": 2,
+     "vel": 46
+    },
+    {
+     "bar": 5,
+     "beat": 2,
+     "note": 72,
+     "dur": 1,
+     "vel": 78
+    },
+    {
+     "bar": 5,
+     "beat": 3,
+     "note": 69,
+     "dur": 1,
+     "vel": 70
+    },
+    {
+     "bar": 5,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 6,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 6,
+     "beat": 0,
+     "note": 41,
+     "dur": 4,
+     "vel": 62
+    },
+    {
+     "bar": 6,
+     "beat": 0,
+     "note": 65,
+     "dur": 1,
+     "vel": 74
+    },
+    {
+     "bar": 6,
+     "beat": 1,
+     "note": 72,
+     "dur": 1,
+     "vel": 84
+    },
+    {
+     "bar": 6,
+     "beat": 2,
+     "note": 45,
+     "dur": 2,
+     "vel": 50
+    },
+    {
+     "bar": 6,
+     "beat": 2,
+     "note": 69,
+     "dur": 1,
+     "vel": 76
+    },
+    {
+     "bar": 6,
+     "beat": 3,
+     "note": 65,
+     "dur": 1,
+     "vel": 68
+    },
+    {
+     "bar": 6,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 7,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 7,
+     "beat": 0,
+     "note": 40,
+     "dur": 4,
+     "vel": 64
+    },
+    {
+     "bar": 7,
+     "beat": 0,
+     "note": 64,
+     "dur": 1,
+     "vel": 70
+    },
+    {
+     "bar": 7,
+     "beat": 1,
+     "note": 67,
+     "dur": 1,
+     "vel": 78
+    },
+    {
+     "bar": 7,
+     "beat": 2,
+     "note": 47,
+     "dur": 2,
+     "vel": 52
+    },
+    {
+     "bar": 7,
+     "beat": 2,
+     "note": 71,
+     "dur": 2,
+     "vel": 90
+    },
+    {
+     "bar": 7,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 8,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 8,
+     "beat": 0,
+     "note": 33,
+     "dur": 4,
+     "vel": 66
+    },
+    {
+     "bar": 8,
+     "beat": 0,
+     "note": 76,
+     "dur": 1,
+     "vel": 82,
+     "offset_ms": 18
+    },
+    {
+     "bar": 8,
+     "beat": 1,
+     "note": 81,
+     "dur": 1,
+     "vel": 90,
+     "offset_ms": 18
+    },
+    {
+     "bar": 8,
+     "beat": 2,
+     "note": 40,
+     "dur": 2,
+     "vel": 48
+    },
+    {
+     "bar": 8,
+     "beat": 2,
+     "note": 84,
+     "dur": 1.5,
+     "vel": 94,
+     "offset_ms": 18
+    },
+    {
+     "bar": 8,
+     "beat": 3.5,
+     "note": 83,
+     "dur": 0.5,
+     "vel": 78,
+     "offset_ms": 18
+    },
+    {
+     "bar": 8,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 9,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 9,
+     "beat": 0,
+     "note": 50,
+     "dur": 4,
+     "vel": 58
+    },
+    {
+     "bar": 9,
+     "beat": 0,
+     "note": 81,
+     "dur": 1,
+     "vel": 86
+    },
+    {
+     "bar": 9,
+     "beat": 1,
+     "note": 78,
+     "dur": 1,
+     "vel": 80
+    },
+    {
+     "bar": 9,
+     "beat": 2,
+     "note": 45,
+     "dur": 2,
+     "vel": 48
+    },
+    {
+     "bar": 9,
+     "beat": 2,
+     "note": 74,
+     "dur": 1,
+     "vel": 74
+    },
+    {
+     "bar": 9,
+     "beat": 3,
+     "note": 78,
+     "dur": 1,
+     "vel": 78
+    },
+    {
+     "bar": 9,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 10,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 10,
+     "beat": 0,
+     "note": 40,
+     "dur": 4,
+     "vel": 62
+    },
+    {
+     "bar": 10,
+     "beat": 0,
+     "note": 76,
+     "dur": 1,
+     "vel": 82
+    },
+    {
+     "bar": 10,
+     "beat": 1,
+     "note": 74,
+     "dur": 0.5,
+     "vel": 72
+    },
+    {
+     "bar": 10,
+     "beat": 1.5,
+     "note": 71,
+     "dur": 0.5,
+     "vel": 70
+    },
+    {
+     "bar": 10,
+     "beat": 2,
+     "note": 47,
+     "dur": 2,
+     "vel": 54
+    },
+    {
+     "bar": 10,
+     "beat": 2,
+     "note": 68,
+     "dur": 2,
+     "vel": 84
+    },
+    {
+     "bar": 10,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    },
+    {
+     "bar": 11,
+     "beat": 0.0,
+     "cc": 64,
+     "val": 127
+    },
+    {
+     "bar": 11,
+     "beat": 0,
+     "note": 33,
+     "dur": 4,
+     "vel": 68
+    },
+    {
+     "bar": 11,
+     "beat": 0,
+     "note": 45,
+     "dur": 4,
+     "vel": 50
+    },
+    {
+     "bar": 11,
+     "beat": 0,
+     "note": 81,
+     "dur": 0.75,
+     "vel": 88,
+     "offset_ms": -10
+    },
+    {
+     "bar": 11,
+     "beat": 2,
+     "note": 76,
+     "dur": 0.5,
+     "vel": 60
+    },
+    {
+     "bar": 11,
+     "beat": 3.9,
+     "cc": 64,
+     "val": 0
+    }
+   ]
+  }
+ ]
+}

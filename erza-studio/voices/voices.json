@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "active_engine": "soulx-singer",
+  "status": "installed_phase2_02",
+  "active_voice": "erza-01-velvet",
+  "voices": [
+    {
+      "name": "erza-01-velvet",
+      "description": "Warm, intimate alto/mezzo (soft late-night feel)",
+      "ref_wav": "erza-01-velvet.wav",
+      "prompt_meta": "erza-01-velvet.meta.json",
+      "license": "Apache-2.0 synthetic blend — clones no real individual",
+      "source": "Kokoro-82M voices-v1.0.bin style-embedding blend rendered via kokoro-onnx (MIT code); Kokoro weights Apache-2.0",
+      "blend": {
+        "af_heart": 0.55,
+        "af_sarah": 0.45
+      },
+      "clones_no_real_individual": true
+    },
+    {
+      "name": "erza-02-silver",
+      "description": "Clear, airy indie-pop soprano/mezzo (shimmery, dream-pop)",
+      "ref_wav": "erza-02-silver.wav",
+      "prompt_meta": "erza-02-silver.meta.json",
+      "license": "Apache-2.0 synthetic blend — clones no real individual",
+      "source": "Kokoro-82M voices-v1.0.bin style-embedding blend rendered via kokoro-onnx (MIT code); Kokoro weights Apache-2.0",
+      "blend": {
+        "af_sky": 0.5,
+        "af_nova": 0.3,
+        "af_bella": 0.2
+      },
+      "clones_no_real_individual": true
+    },
+    {
+      "name": "erza-03-ember",
+      "description": "Rich, expressive mezzo with slightly stronger chest presence",
+      "ref_wav": "erza-03-ember.wav",
+      "prompt_meta": "erza-03-ember.meta.json",
+      "license": "Apache-2.0 synthetic blend — clones no real individual",
+      "source": "Kokoro-82M voices-v1.0.bin style-embedding blend rendered via kokoro-onnx (MIT code); Kokoro weights Apache-2.0",
+      "blend": {
+        "af_bella": 0.5,
+        "bf_emma": 0.3,
+        "af_heart": 0.2
+      },
+      "clones_no_real_individual": true
+    },
+    {
+      "name": "erza-04-dusk",
+      "description": "Cool, understated British-tinted atmospheric voice (melodic-techno topline)",
+      "ref_wav": "erza-04-dusk.wav",
+      "prompt_meta": "erza-04-dusk.meta.json",
+      "license": "Apache-2.0 synthetic blend — clones no real individual",
+      "source": "Kokoro-82M voices-v1.0.bin style-embedding blend rendered via kokoro-onnx (MIT code); Kokoro weights Apache-2.0",
+      "blend": {
+        "bf_isabella": 0.55,
+        "bf_emma": 0.45
+      },
+      "clones_no_real_individual": true
+    },
+    {
+      "name": "erza-05-glass",
+      "description": "Bright, crisp modern pop timbre",
+      "ref_wav": "erza-05-glass.wav",
+      "prompt_meta": "erza-05-glass.meta.json",
+      "license": "Apache-2.0 synthetic blend — clones no real individual",
+      "source": "Kokoro-82M voices-v1.0.bin style-embedding blend rendered via kokoro-onnx (MIT code); Kokoro weights Apache-2.0",
+      "blend": {
+        "af_nova": 0.45,
+        "af_sky": 0.35,
+        "af_aoede": 0.2
+      },
+      "clones_no_real_individual": true
+    }
+  ]
+}

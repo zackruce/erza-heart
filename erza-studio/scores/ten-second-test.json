@@ -1,0 +1,503 @@
+{
+ "title": "ten-second-test",
+ "bpm": 124,
+ "tail_s": 2.0,
+ "target_feeling": "sunlight leaning home",
+ "why": "Zack asked for a 10-second sample of what the listening taught: hook first, floor arrives, borrowed maj7 colour, dominant lean, absence at the end. My notes, my loop.",
+ "sections": [
+  {
+   "bar": 0,
+   "name": "hook",
+   "intent": "idea alone, wide"
+  },
+  {
+   "bar": 2,
+   "name": "floor",
+   "intent": "arrival"
+  }
+ ],
+ "tracks": [
+  {
+   "name": "pad",
+   "instrument": "surge:Deep Space 1",
+   "mix": {
+    "gain_db": -13.0,
+    "width": 0.85
+   },
+   "events": [
+    {
+     "bar": 0,
+     "beat": 0,
+     "chord": [
+      57,
+      60,
+      64,
+      67
+     ],
+     "dur": 4.0,
+     "vel": 54
+    },
+    {
+     "bar": 1,
+     "beat": 0,
+     "chord": [
+      53,
+      57,
+      60,
+      64
+     ],
+     "dur": 4.0,
+     "vel": 54
+    },
+    {
+     "bar": 2,
+     "beat": 0,
+     "chord": [
+      48,
+      55,
+      59,
+      64
+     ],
+     "dur": 4.0,
+     "vel": 54
+    },
+    {
+     "bar": 3,
+     "beat": 0,
+     "chord": [
+      52,
+      56,
+      59,
+      62
+     ],
+     "dur": 4.0,
+     "vel": 54
+    },
+    {
+     "bar": 4,
+     "beat": 0,
+     "chord": [
+      57,
+      60,
+      64,
+      67
+     ],
+     "dur": 4.0,
+     "vel": 54
+    }
+   ]
+  },
+  {
+   "name": "pluck",
+   "instrument": "surge:ACME",
+   "mix": {
+    "gain_db": -6.0,
+    "width": 0.5,
+    "delay_s": 0.363,
+    "reverb": {
+     "wet": 0.22,
+     "dry": 0.85
+    }
+   },
+   "events": [
+    {
+     "bar": 0,
+     "beat": 0.0,
+     "note": 76,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 0,
+     "beat": 1.5,
+     "note": 72,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 0,
+     "beat": 3.0,
+     "note": 69,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 1,
+     "beat": 0.0,
+     "note": 76,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 1,
+     "beat": 1.5,
+     "note": 74,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 1,
+     "beat": 3.0,
+     "note": 72,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 2,
+     "beat": 0.0,
+     "note": 76,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 2,
+     "beat": 1.5,
+     "note": 72,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 2,
+     "beat": 3.0,
+     "note": 69,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 3,
+     "beat": 0.0,
+     "note": 71,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 3,
+     "beat": 1.5,
+     "note": 68,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 3,
+     "beat": 3.0,
+     "note": 76,
+     "dur": 0.9,
+     "vel": 88
+    },
+    {
+     "bar": 4,
+     "beat": 0.0,
+     "note": 81,
+     "dur": 0.9,
+     "vel": 88
+    }
+   ]
+  },
+  {
+   "name": "kick",
+   "instrument": "surge:Kick - Classic",
+   "mix": {
+    "gain_db": -4.0,
+    "width": 0.0
+   },
+   "events": [
+    {
+     "bar": 2,
+     "beat": 0.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 1.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 2.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 3.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 0.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 1.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 2.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 3.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 0.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 1.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 2.0,
+     "note": 36,
+     "dur": 0.4,
+     "vel": 112
+    }
+   ]
+  },
+  {
+   "name": "hats",
+   "instrument": "surge:Hat Open",
+   "mix": {
+    "gain_db": -10.0,
+    "width": 0.6
+   },
+   "events": [
+    {
+     "bar": 2,
+     "beat": 0.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 2,
+     "beat": 1.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 2,
+     "beat": 2.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 2,
+     "beat": 3.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 3,
+     "beat": 0.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 3,
+     "beat": 1.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 3,
+     "beat": 2.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 3,
+     "beat": 3.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 4,
+     "beat": 0.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 4,
+     "beat": 1.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    },
+    {
+     "bar": 4,
+     "beat": 2.5,
+     "note": 42,
+     "dur": 0.3,
+     "vel": 86
+    }
+   ]
+  },
+  {
+   "name": "clap",
+   "instrument": "surge:Clap - Noise Layer",
+   "mix": {
+    "gain_db": -9.0,
+    "width": 0.3
+   },
+   "events": [
+    {
+     "bar": 2,
+     "beat": 1.0,
+     "note": 39,
+     "dur": 0.3,
+     "vel": 92
+    },
+    {
+     "bar": 2,
+     "beat": 3.0,
+     "note": 39,
+     "dur": 0.3,
+     "vel": 92
+    },
+    {
+     "bar": 3,
+     "beat": 1.0,
+     "note": 39,
+     "dur": 0.3,
+     "vel": 92
+    },
+    {
+     "bar": 3,
+     "beat": 3.0,
+     "note": 39,
+     "dur": 0.3,
+     "vel": 92
+    },
+    {
+     "bar": 4,
+     "beat": 1.0,
+     "note": 39,
+     "dur": 0.3,
+     "vel": 92
+    }
+   ]
+  },
+  {
+   "name": "bass",
+   "instrument": "surge:Bass 1",
+   "mix": {
+    "gain_db": -7.0,
+    "width": 0.0
+   },
+   "events": [
+    {
+     "bar": 2,
+     "beat": 0.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 2,
+     "beat": 1.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 2,
+     "beat": 2.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 2,
+     "beat": 3.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 3,
+     "beat": 0.5,
+     "note": 40,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 3,
+     "beat": 1.5,
+     "note": 40,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 3,
+     "beat": 2.5,
+     "note": 40,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 3,
+     "beat": 3.5,
+     "note": 40,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 4,
+     "beat": 0.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 4,
+     "beat": 1.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    },
+    {
+     "bar": 4,
+     "beat": 2.5,
+     "note": 45,
+     "dur": 0.42,
+     "vel": 96
+    }
+   ]
+  }
+ ]
+}

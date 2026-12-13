@@ -1,0 +1,19 @@
+[package]
+name = "erza-ears"
+version = "0.2.0"
+edition = "2024"
+
+[[bin]]
+name = "erza-ears"
+path = "src/main.rs"
+
+[dependencies]
+erza-heart = { path = "../erza-heart", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Trimmed to real music codecs + SIMD (drops caf, alac, adpcm, mkv, ape bloat).
+symphonia = { version = "0.5", default-features = false, features = ["opt-simd", "wav", "pcm", "mp3", "flac", "ogg", "vorbis", "aac", "isomp4"] }
+rubato = "0.16"
+realfft = "3.5"
+# ONNX Runtime loaded dynamically on PC with CUDA GPU + CPU fallback (never on VM).
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "cuda", "api-20"] }

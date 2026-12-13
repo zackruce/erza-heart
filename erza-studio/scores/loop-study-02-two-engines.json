@@ -1,0 +1,4133 @@
+{
+ "title": "Loop Study 02 \u2014 Two Engines",
+ "target_feeling": "the floor learns to roll \u2014 longing with more muscle",
+ "why": "Second turn of the practice loop. Fixes study 01's buried hats with a proper two-layer hat (open offbeats over humanised closed 16ths), adds a quiet ride for top-end motion, walks the full axis Am-F-C-G, and swaps the bass engine halfway: offbeat eighths for eight bars, then the rolling last-two-16ths engine \u2014 so I can hear what each engine does to the same floor.",
+ "bpm": 124,
+ "tail_s": 4.0,
+ "colour": "deep blue rolling into amber",
+ "texture": "warm rubber, glass, brushed metal",
+ "sections": [
+  {
+   "bar": 0,
+   "name": "foundation",
+   "intent": "kick and open hats"
+  },
+  {
+   "bar": 4,
+   "name": "groove",
+   "intent": "closed hats, clap, offbeat bass"
+  },
+  {
+   "bar": 8,
+   "name": "harmony",
+   "intent": "axis chords enter, ride underneath"
+  },
+  {
+   "bar": 12,
+   "name": "rolling peak",
+   "intent": "bass engine swaps to rolling, arp and lead align"
+  }
+ ],
+ "master": {
+  "sub_clean_hz": 28,
+  "glue_threshold_db": -14,
+  "glue_ratio": 2.0,
+  "room_reverb": 0.03,
+  "ceiling_db": -1.0,
+  "target_peak_db": -1.2
+ },
+ "tracks": [
+  {
+   "name": "kick",
+   "instrument": "surge:TNMG/Drums/Kick - Classic",
+   "mix": {
+    "gain_db": 2.0
+   },
+   "events": [
+    {
+     "bar": 0,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 0,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 0,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 0,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 1,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 1,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 1,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 1,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 2,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 3,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 4,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 5,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 5,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 5,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 5,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 6,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 6,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 6,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 6,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 7,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 7,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 7,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 7,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 8,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 8,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 8,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 8,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 9,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 9,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 9,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 9,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 10,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 10,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 10,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 10,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 11,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 11,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 11,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 11,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 12,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 12,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 12,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 12,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 13,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 13,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 13,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 13,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 14,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 14,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 14,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 14,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 15,
+     "beat": 0,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 15,
+     "beat": 1,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 15,
+     "beat": 2,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    },
+    {
+     "bar": 15,
+     "beat": 3,
+     "note": 36,
+     "dur": 0.5,
+     "vel": 112
+    }
+   ]
+  },
+  {
+   "name": "hat-open",
+   "instrument": "surge:Emu/Drums/Hat Open",
+   "mix": {
+    "gain_db": 0.0,
+    "highpass_hz": 7000
+   },
+   "events": [
+    {
+     "bar": 0,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 0,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 0,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 0,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 1,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 1,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 1,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 1,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 2,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 2,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 2,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 2,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 3,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 3,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 3,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 3,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 4,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 4,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 4,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 4,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 5,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 5,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 5,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 5,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 6,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 6,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 6,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 6,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 7,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 7,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 7,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 7,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 8,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 8,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 8,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 8,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 9,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 9,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 9,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 9,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 10,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 10,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 10,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 10,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 11,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 11,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 11,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 11,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 12,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 12,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 12,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 12,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 13,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 13,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 13,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 13,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 14,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 14,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 14,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 14,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 15,
+     "beat": 0.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 15,
+     "beat": 1.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 15,
+     "beat": 2.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    },
+    {
+     "bar": 15,
+     "beat": 3.5,
+     "note": 48,
+     "dur": 0.42,
+     "vel": 100
+    }
+   ]
+  },
+  {
+   "name": "hat-closed",
+   "instrument": "surge:Emu/Drums/Hat Closed",
+   "mix": {
+    "gain_db": -1.0,
+    "highpass_hz": 8000
+   },
+   "events": [
+    {
+     "bar": 4,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 74
+    },
+    {
+     "bar": 4,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 56
+    },
+    {
+     "bar": 4,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 4,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 84
+    },
+    {
+     "bar": 4,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 4,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 4,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 81
+    },
+    {
+     "bar": 4,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 4,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 63
+    },
+    {
+     "bar": 4,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 82
+    },
+    {
+     "bar": 4,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 4,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 68
+    },
+    {
+     "bar": 5,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 5,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 5,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 5,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 77
+    },
+    {
+     "bar": 5,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 65
+    },
+    {
+     "bar": 5,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 5,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 5,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 5,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 69
+    },
+    {
+     "bar": 5,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 77
+    },
+    {
+     "bar": 5,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 5,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 6,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 67
+    },
+    {
+     "bar": 6,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 59
+    },
+    {
+     "bar": 6,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 6,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 84
+    },
+    {
+     "bar": 6,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 6,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 6,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 82
+    },
+    {
+     "bar": 6,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 6,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 6,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 65
+    },
+    {
+     "bar": 6,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 59
+    },
+    {
+     "bar": 6,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 7,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 81
+    },
+    {
+     "bar": 7,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 56
+    },
+    {
+     "bar": 7,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 61
+    },
+    {
+     "bar": 7,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 77
+    },
+    {
+     "bar": 7,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 56
+    },
+    {
+     "bar": 7,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 69
+    },
+    {
+     "bar": 7,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 67
+    },
+    {
+     "bar": 7,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 7,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 61
+    },
+    {
+     "bar": 7,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 81
+    },
+    {
+     "bar": 7,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 57
+    },
+    {
+     "bar": 7,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 8,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 82
+    },
+    {
+     "bar": 8,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 8,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 8,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 8,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 63
+    },
+    {
+     "bar": 8,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 8,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 81
+    },
+    {
+     "bar": 8,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 8,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 8,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 65
+    },
+    {
+     "bar": 8,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 8,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 58
+    },
+    {
+     "bar": 9,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 9,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 9,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 9,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 73
+    },
+    {
+     "bar": 9,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 68
+    },
+    {
+     "bar": 9,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 67
+    },
+    {
+     "bar": 9,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 74
+    },
+    {
+     "bar": 9,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 66
+    },
+    {
+     "bar": 9,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 61
+    },
+    {
+     "bar": 9,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 83
+    },
+    {
+     "bar": 9,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 9,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 10,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 74
+    },
+    {
+     "bar": 10,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 63
+    },
+    {
+     "bar": 10,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 10,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 79
+    },
+    {
+     "bar": 10,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 10,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 66
+    },
+    {
+     "bar": 10,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 66
+    },
+    {
+     "bar": 10,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 10,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 60
+    },
+    {
+     "bar": 10,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 79
+    },
+    {
+     "bar": 10,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 10,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 53
+    },
+    {
+     "bar": 11,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 83
+    },
+    {
+     "bar": 11,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 11,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 67
+    },
+    {
+     "bar": 11,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 65
+    },
+    {
+     "bar": 11,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 58
+    },
+    {
+     "bar": 11,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 61
+    },
+    {
+     "bar": 11,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 68
+    },
+    {
+     "bar": 11,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 59
+    },
+    {
+     "bar": 11,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 11,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 76
+    },
+    {
+     "bar": 11,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 67
+    },
+    {
+     "bar": 11,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 12,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 66
+    },
+    {
+     "bar": 12,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 57
+    },
+    {
+     "bar": 12,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 56
+    },
+    {
+     "bar": 12,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 12,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 59
+    },
+    {
+     "bar": 12,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 52
+    },
+    {
+     "bar": 12,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 79
+    },
+    {
+     "bar": 12,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 70
+    },
+    {
+     "bar": 12,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 57
+    },
+    {
+     "bar": 12,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 12,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 61
+    },
+    {
+     "bar": 12,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 52
+    },
+    {
+     "bar": 13,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 81
+    },
+    {
+     "bar": 13,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 13,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 13,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 76
+    },
+    {
+     "bar": 13,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 13,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 13,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 79
+    },
+    {
+     "bar": 13,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 13,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 64
+    },
+    {
+     "bar": 13,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 65
+    },
+    {
+     "bar": 13,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 58
+    },
+    {
+     "bar": 13,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    },
+    {
+     "bar": 14,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 66
+    },
+    {
+     "bar": 14,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 58
+    },
+    {
+     "bar": 14,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 14,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 76
+    },
+    {
+     "bar": 14,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 56
+    },
+    {
+     "bar": 14,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 14,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 14,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 63
+    },
+    {
+     "bar": 14,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 71
+    },
+    {
+     "bar": 14,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 75
+    },
+    {
+     "bar": 14,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 67
+    },
+    {
+     "bar": 14,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 55
+    },
+    {
+     "bar": 15,
+     "beat": 0.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 80
+    },
+    {
+     "bar": 15,
+     "beat": 0.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 52
+    },
+    {
+     "bar": 15,
+     "beat": 0.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 58
+    },
+    {
+     "bar": 15,
+     "beat": 1.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 80
+    },
+    {
+     "bar": 15,
+     "beat": 1.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 63
+    },
+    {
+     "bar": 15,
+     "beat": 1.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 56
+    },
+    {
+     "bar": 15,
+     "beat": 2.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 81
+    },
+    {
+     "bar": 15,
+     "beat": 2.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 52
+    },
+    {
+     "bar": 15,
+     "beat": 2.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 68
+    },
+    {
+     "bar": 15,
+     "beat": 3.0,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 73
+    },
+    {
+     "bar": 15,
+     "beat": 3.25,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 72
+    },
+    {
+     "bar": 15,
+     "beat": 3.75,
+     "note": 48,
+     "dur": 0.06,
+     "vel": 54
+    }
+   ]
+  },
+  {
+   "name": "clap",
+   "instrument": "surge:TNMG/Drums/Clap - Noise Layer",
+   "mix": {
+    "gain_db": -1.0,
+    "reverb": {
+     "room_size": 0.35,
+     "wet": 0.15,
+     "dry": 0.9
+    }
+   },
+   "events": [
+    {
+     "bar": 4,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 4,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 5,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 5,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 6,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 6,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 7,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 7,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 8,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 8,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 9,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 9,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 10,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 10,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 11,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 11,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 12,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 12,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 13,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 13,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 14,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 14,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 15,
+     "beat": 1,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    },
+    {
+     "bar": 15,
+     "beat": 3,
+     "note": 48,
+     "dur": 0.4,
+     "vel": 102,
+     "offset_ms": 4
+    }
+   ]
+  },
+  {
+   "name": "ride",
+   "instrument": "drums",
+   "mix": {
+    "gain_db": -6.0,
+    "highpass_hz": 5000
+   },
+   "events": [
+    {
+     "bar": 8,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 8,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 8,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 8,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 8,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 8,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 8,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 8,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 8,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 8,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 8,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 8,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 43
+    },
+    {
+     "bar": 8,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 8,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 8,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 8,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 9,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 9,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 9,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 9,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 9,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 9,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 9,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 9,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 9,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 40
+    },
+    {
+     "bar": 9,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 9,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 9,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 9,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 9,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 9,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 9,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 10,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 10,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 10,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 10,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 10,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 10,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 10,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 10,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 10,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 10,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 10,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 10,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 10,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 40
+    },
+    {
+     "bar": 10,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 10,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 10,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 11,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 11,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 11,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 11,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 11,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 11,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 11,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 11,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 11,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 11,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 11,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 11,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 11,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 11,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 11,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 43
+    },
+    {
+     "bar": 11,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 12,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 12,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 46
+    },
+    {
+     "bar": 12,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 12,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 12,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 12,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 12,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 12,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 12,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 12,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 12,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 12,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 12,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 12,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 12,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 40
+    },
+    {
+     "bar": 12,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 13,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 43
+    },
+    {
+     "bar": 13,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 13,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 13,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 13,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 13,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 13,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 40
+    },
+    {
+     "bar": 13,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 13,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 40
+    },
+    {
+     "bar": 13,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 13,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 13,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 13,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 13,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 13,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    },
+    {
+     "bar": 13,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 40
+    },
+    {
+     "bar": 14,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 14,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 14,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 14,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 14,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 14,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 14,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 14,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 14,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 41
+    },
+    {
+     "bar": 14,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 14,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 14,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 14,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 14,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 47
+    },
+    {
+     "bar": 14,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 14,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 15,
+     "beat": 0.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 51
+    },
+    {
+     "bar": 15,
+     "beat": 0.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 44
+    },
+    {
+     "bar": 15,
+     "beat": 0.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 15,
+     "beat": 0.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 15,
+     "beat": 1.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 42
+    },
+    {
+     "bar": 15,
+     "beat": 1.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 15,
+     "beat": 1.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 15,
+     "beat": 1.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 43
+    },
+    {
+     "bar": 15,
+     "beat": 2.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 15,
+     "beat": 2.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 15,
+     "beat": 2.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 52
+    },
+    {
+     "bar": 15,
+     "beat": 2.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 48
+    },
+    {
+     "bar": 15,
+     "beat": 3.0,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 45
+    },
+    {
+     "bar": 15,
+     "beat": 3.25,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 50
+    },
+    {
+     "bar": 15,
+     "beat": 3.5,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 43
+    },
+    {
+     "bar": 15,
+     "beat": 3.75,
+     "hit": "ride",
+     "dur": 0.15,
+     "vel": 49
+    }
+   ]
+  },
+  {
+   "name": "bass",
+   "instrument": "surge:Basses/Bass 1",
+   "mix": {
+    "gain_db": 1.0,
+    "highpass_hz": 28
+   },
+   "events": [
+    {
+     "bar": 4,
+     "beat": 0.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 4,
+     "beat": 1.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 4,
+     "beat": 2.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 4,
+     "beat": 3.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 5,
+     "beat": 0.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 5,
+     "beat": 1.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 5,
+     "beat": 2.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 5,
+     "beat": 3.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 6,
+     "beat": 0.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 6,
+     "beat": 1.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 6,
+     "beat": 2.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 6,
+     "beat": 3.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 7,
+     "beat": 0.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 7,
+     "beat": 1.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 7,
+     "beat": 2.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 7,
+     "beat": 3.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 7,
+     "beat": 3.75,
+     "note": 33,
+     "dur": 0.15,
+     "vel": 60
+    },
+    {
+     "bar": 8,
+     "beat": 0.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 8,
+     "beat": 1.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 8,
+     "beat": 2.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 8,
+     "beat": 3.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 9,
+     "beat": 0.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 9,
+     "beat": 1.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 9,
+     "beat": 2.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 9,
+     "beat": 3.5,
+     "note": 33,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 10,
+     "beat": 0.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 10,
+     "beat": 1.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 10,
+     "beat": 2.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 10,
+     "beat": 3.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 11,
+     "beat": 0.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 11,
+     "beat": 1.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 11,
+     "beat": 2.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 11,
+     "beat": 3.5,
+     "note": 29,
+     "dur": 0.38,
+     "vel": 102
+    },
+    {
+     "bar": 11,
+     "beat": 3.75,
+     "note": 29,
+     "dur": 0.15,
+     "vel": 60
+    },
+    {
+     "bar": 12,
+     "beat": 0.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 0.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 1.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 1.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 2.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 2.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 3.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 12,
+     "beat": 3.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 0.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 0.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 1.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 1.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 2.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 2.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 3.5,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 13,
+     "beat": 3.75,
+     "note": 36,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 0.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 0.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 1.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 1.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 2.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 2.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 3.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 14,
+     "beat": 3.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 0.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 0.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 1.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 1.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 2.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 2.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 3.5,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    },
+    {
+     "bar": 15,
+     "beat": 3.75,
+     "note": 31,
+     "dur": 0.2,
+     "vel": 96
+    }
+   ]
+  },
+  {
+   "name": "pad",
+   "instrument": "surge:Inigo Kennedy/Pads/Deep Space 1",
+   "mix": {
+    "gain_db": -3.0,
+    "width": 1.2,
+    "reverb": {
+     "room_size": 0.6,
+     "wet": 0.3,
+     "dry": 0.8
+    }
+   },
+   "events": [
+    {
+     "bar": 8,
+     "beat": 0.0,
+     "chord": [
+      45,
+      48,
+      52
+     ],
+     "dur": 8,
+     "vel": 66,
+     "strum_ms": 18
+    },
+    {
+     "bar": 10,
+     "beat": 0.0,
+     "chord": [
+      41,
+      45,
+      48
+     ],
+     "dur": 8,
+     "vel": 66,
+     "strum_ms": 18
+    },
+    {
+     "bar": 12,
+     "beat": 0.0,
+     "chord": [
+      48,
+      52,
+      55
+     ],
+     "dur": 8,
+     "vel": 66,
+     "strum_ms": 18
+    },
+    {
+     "bar": 14,
+     "beat": 0.0,
+     "chord": [
+      43,
+      47,
+      50
+     ],
+     "dur": 8,
+     "vel": 66,
+     "strum_ms": 18
+    }
+   ]
+  },
+  {
+   "name": "arp",
+   "instrument": "surge:Plucks/ACME",
+   "mix": {
+    "gain_db": -3.0,
+    "highpass_hz": 300,
+    "delay": {
+     "delay_s": 0.363,
+     "feedback": 0.32,
+     "mix": 0.22
+    }
+   },
+   "events": [
+    {
+     "bar": 12,
+     "beat": 0.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 12,
+     "beat": 0.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 0.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 0.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 1.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 12,
+     "beat": 1.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 1.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 1.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 2.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 12,
+     "beat": 2.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 2.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 2.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 3.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 12,
+     "beat": 3.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 3.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 12,
+     "beat": 3.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 0.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 13,
+     "beat": 0.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 0.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 0.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 1.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 13,
+     "beat": 1.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 1.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 1.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 2.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 13,
+     "beat": 2.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 2.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 2.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 3.0,
+     "note": 60,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 13,
+     "beat": 3.25,
+     "note": 64,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 3.5,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 13,
+     "beat": 3.75,
+     "note": 72,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 0.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 14,
+     "beat": 0.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 0.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 0.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 1.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 14,
+     "beat": 1.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 1.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 1.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 2.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 14,
+     "beat": 2.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 2.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 2.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 3.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 14,
+     "beat": 3.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 3.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 14,
+     "beat": 3.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 0.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 15,
+     "beat": 0.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 0.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 0.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 1.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 15,
+     "beat": 1.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 1.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 1.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 2.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 15,
+     "beat": 2.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 2.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 2.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 3.0,
+     "note": 55,
+     "dur": 0.18,
+     "vel": 84
+    },
+    {
+     "bar": 15,
+     "beat": 3.25,
+     "note": 59,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 3.5,
+     "note": 62,
+     "dur": 0.18,
+     "vel": 62
+    },
+    {
+     "bar": 15,
+     "beat": 3.75,
+     "note": 67,
+     "dur": 0.18,
+     "vel": 62
+    }
+   ]
+  },
+  {
+   "name": "lead",
+   "instrument": "surge:Leads/Acidofil",
+   "mix": {
+    "gain_db": -2.0,
+    "reverb": {
+     "room_size": 0.5,
+     "wet": 0.26,
+     "dry": 0.85
+    }
+   },
+   "events": [
+    {
+     "bar": 12,
+     "beat": 0,
+     "note": 76,
+     "dur": 2,
+     "vel": 88
+    },
+    {
+     "bar": 13,
+     "beat": 2,
+     "note": 79,
+     "dur": 1.5,
+     "vel": 86
+    },
+    {
+     "bar": 14,
+     "beat": 0,
+     "note": 74,
+     "dur": 2,
+     "vel": 90
+    },
+    {
+     "bar": 15,
+     "beat": 2,
+     "note": 71,
+     "dur": 1,
+     "vel": 84
+    },
+    {
+     "bar": 15,
+     "beat": 3.5,
+     "note": 69,
+     "dur": 0.5,
+     "vel": 80
+    }
+   ]
+  }
+ ]
+}

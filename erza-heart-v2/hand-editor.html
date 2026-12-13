@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Erza Heart — Hand Moment Editor</title>
+<style>
+  :root {
+    --bg: #121015;
+    --panel: #1b1821;
+    --border: #2e2838;
+    --text: #ece7f4;
+    --muted: #9e93b0;
+    --accent: #e07a5f;
+    --gold: #e9c46a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.45rem; color: var(--gold); }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; max-width: 1280px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+  }
+  label { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; margin-top: 4px; padding: 8px 10px;
+    background: #100e14; color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; font-size: 0.92rem;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .dials {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px;
+    margin-top: 10px; max-height: 360px; overflow-y: auto; padding-right: 4px;
+  }
+  .dial-item { display: flex; flex-direction: column; font-size: 0.82rem; }
+  .dial-head { display: flex; justify-content: space-between; }
+  .dial-head span:last-child { font-family: ui-monospace, Consolas, monospace; color: var(--gold); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .btn-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  button {
+    background: var(--accent); color: #121015; font-weight: 600;
+    border: none; border-radius: 6px; padding: 9px 14px; cursor: pointer;
+  }
+  button.secondary { background: #2c2536; color: var(--text); border: 1px solid var(--border); }
+  button:hover { filter: brightness(1.08); }
+  pre {
+    background: #0d0b10; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; overflow-x: auto; font-size: 0.82rem; color: #dcd4ea;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .pill {
+    display: inline-block; padding: 3px 8px; border-radius: 999px;
+    background: #272033; color: var(--gold); font-size: 0.8rem; margin-right: 6px;
+  }
+  .status { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+  <h1>Erza Heart — Hand Moment Editor</h1>
+  <div class="sub">Static client-side moment builder (no server). Load <code>signatures.json</code>, shape your appraisal, and download inbox-ready JSON / JSONL.</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="sigFile">Load signatures.json (auto-fetches if served, or pick file locally)</label>
+          <input id="sigFile" type="file" accept=".json" />
+        </div>
+        <div>
+          <label for="sigPicker">Signature Picker</label>
+          <select id="sigPicker"><option value="">— custom moment —</option></select>
+        </div>
+      </div>
+      <div id="sigStatus" class="status">Attempting to load ./crates/erza-heart/signatures.json ...</div>
+
+      <div class="row3">
+        <div>
+          <label for="stimulus">Stimulus ID *</label>
+          <input id="stimulus" type="text" placeholder="motif_return_changed" value="motif_return_changed" />
+        </div>
+        <div>
+          <label for="source">Source</label>
+          <select id="source">
+            <option value="hand">hand</option>
+            <option value="words">words</option>
+            <option value="zack">zack</option>
+            <option value="self">self</option>
+            <option value="ears">ears</option>
+          </select>
+        </div>
+        <div>
+          <label for="ts">Timestamp (s, 0 = auto-stamp)</label>
+          <input id="ts" type="number" step="0.1" min="0" value="0" />
+        </div>
+      </div>
+
+      <label for="why">Why (one honest line — STIMULI.md rule) *</label>
+      <input id="why" type="text" placeholder="someone I know, walking past — older, marked" />
+
+      <div class="row3">
+        <div>
+          <label for="surprise">Surprise (0..1): <span id="surpriseVal">0.50</span></label>
+          <input id="surprise" type="range" min="0" max="1" step="0.05" value="0.50" />
+        </div>
+        <div>
+          <label for="uncertainty">Uncertainty (0..1): <span id="uncertaintyVal">0.15</span></label>
+          <input id="uncertainty" type="range" min="0" max="1" step="0.05" value="0.15" />
+        </div>
+        <div>
+          <label for="lastness">Lastness (&gt;=1.0): <span id="lastnessVal">1.00</span></label>
+          <input id="lastness" type="range" min="1" max="2" step="0.1" value="1.0" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="colour">Colour (optional synaesthesia)</label>
+          <input id="colour" type="text" placeholder="dusk-rose" />
+        </div>
+        <div>
+          <label for="texture">Texture (optional synaesthesia)</label>
+          <input id="texture" type="text" placeholder="worn velvet" />
+        </div>
+      </div>
+
+      <label>19 Canonical Dial Pushes (non-zero entries are emitted)</label>
+      <div id="dials" class="dials"></div>
+
+      <div class="btn-bar">
+        <button id="btnDownloadJson">Download inbox .json</button>
+        <button id="btnQueue" class="secondary">Add to Song Queue (JSONL)</button>
+        <button id="btnResetDials" class="secondary">Zero Dials</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div>
+        <span class="pill" id="strengthPill">strength: 0.90</span>
+        <span class="pill" id="dialCountPill">0 active dials</span>
+      </div>
+      <label>Live Inbox-Ready Moment JSON</label>
+      <pre id="preview"></pre>
+
+      <label>Song / Batch Queue (<span id="queueCount">0</span> moments)</label>
+      <pre id="queuePreview">(empty — click "Add to Song Queue" to build a multi-moment .jsonl file)</pre>
+      <div class="btn-bar">
+        <button id="btnDownloadJsonl">Download Queue .jsonl</button>
+        <button id="btnClearQueue" class="secondary">Clear Queue</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const DIALS = [
+  "valence","arousal","tension","release","euphoria","bliss","ache",
+  "pull","heat","warmth","intimacy","drive","nostalgia","wonder",
+  "disgust","cold","frustration","calm","fear"
+];
+
+let signatures = {};
+let queue = [];
+
+const dialsRoot = document.getElementById("dials");
+const dialInputs = {};
+
+for (const name of DIALS) {
+  const wrap = document.createElement("div");
+  wrap.className = "dial-item";
+  const head = document.createElement("div");
+  head.className = "dial-head";
+  const label = document.createElement("span");
+  label.textContent = name;
+  const val = document.createElement("span");
+  val.textContent = "0.00";
+  head.append(label, val);
+
+  const range = document.createElement("input");
+  range.type = "range";
+  range.min = "-1";
+  range.max = "1";
+  range.step = "0.05";
+  range.value = "0";
+  range.addEventListener("input", () => {
+    val.textContent = Number(range.value).toFixed(2);
+    render();
+  });
+
+  wrap.append(head, range);
+  dialsRoot.append(wrap);
+  dialInputs[name] = { range, val };
+}
+
+function setDials(pushes) {
+  for (const name of DIALS) {
+    const v = (pushes && typeof pushes[name] === "number") ? pushes[name] : 0;
+    dialInputs[name].range.value = String(v);
+    dialInputs[name].val.textContent = Number(v).toFixed(2);
+  }
+}
+
+function populatePicker(sigs, originLabel) {
+  signatures = sigs || {};
+  const picker = document.getElementById("sigPicker");
+  picker.innerHTML = '<option value="">— custom moment —</option>';
+  Object.keys(signatures).sort().forEach(id => {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = id;
+    picker.append(opt);
+  });
+  document.getElementById("sigStatus").textContent =
+    `Loaded ${Object.keys(signatures).length} signatures from ${originLabel}.`;
+}
+
+document.getElementById("sigPicker").addEventListener("change", (e) => {
+  const id = e.target.value;
+  if (!id || !signatures[id]) return;
+  const s = signatures[id];
+  document.getElementById("stimulus").value = id;
+  if (s.source) document.getElementById("source").value = s.source;
+  document.getElementById("why").value = s.why || "";
+  if (typeof s.uncertainty === "number") {
+    document.getElementById("uncertainty").value = String(s.uncertainty);
+  }
+  document.getElementById("colour").value = s.colour || "";
+  document.getElementById("texture").value = s.texture || "";
+  setDials(s.pushes || {});
+  render();
+});
+
+document.getElementById("sigFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    populatePicker(parsed, file.name);
+  } catch (err) {
+    document.getElementById("sigStatus").textContent = `Parse error: ${err}`;
+  }
+});
+
+["stimulus","source","ts","why","surprise","uncertainty","lastness","colour","texture"]
+  .forEach(id => document.getElementById(id).addEventListener("input", render));
+
+function buildMoment() {
+  const surprise = Number(document.getElementById("surprise").value);
+  const uncertainty = Number(document.getElementById("uncertainty").value);
+  const lastness = Number(document.getElementById("lastness").value);
+  document.getElementById("surpriseVal").textContent = surprise.toFixed(2);
+  document.getElementById("uncertaintyVal").textContent = uncertainty.toFixed(2);
+  document.getElementById("lastnessVal").textContent = lastness.toFixed(2);
+
+  const pushes = {};
+  for (const name of DIALS) {
+    const v = Number(dialInputs[name].range.value);
+    if (Math.abs(v) > 1e-9) pushes[name] = Number(v.toFixed(2));
+  }
+
+  const m = {
+    ts: Number(document.getElementById("ts").value) || 0.0,
+    source: document.getElementById("source").value,
+    stimulus: document.getElementById("stimulus").value.trim() || "unnamed_moment",
+    why: document.getElementById("why").value.trim(),
+    uncertainty,
+    surprise,
+    pushes
+  };
+  const colour = document.getElementById("colour").value.trim();
+  const texture = document.getElementById("texture").value.trim();
+  if (colour) m.colour = colour;
+  if (texture) m.texture = texture;
+  if (lastness > 1.0) m.lastness = lastness;
+  return m;
+}
+
+function render() {
+  const m = buildMoment();
+  const strength = (0.5 + m.surprise) * (1.0 - 0.7 * m.uncertainty);
+  document.getElementById("strengthPill").textContent = `strength: ${strength.toFixed(2)}`;
+  document.getElementById("dialCountPill").textContent = `${Object.keys(m.pushes).length} active dials`;
+  document.getElementById("preview").textContent = JSON.stringify(m, null, 2);
+}
+
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+}
+
+document.getElementById("btnDownloadJson").addEventListener("click", () => {
+  const m = buildMoment();
+  const slug = m.stimulus.replace(/[^a-z0-9_-]+/gi, "_");
+  downloadText(`${Date.now()}_${slug}.json`, JSON.stringify(m, null, 2) + "\n");
+});
+
+document.getElementById("btnQueue").addEventListener("click", () => {
+  queue.push(buildMoment());
+  renderQueue();
+});
+
+document.getElementById("btnClearQueue").addEventListener("click", () => {
+  queue = [];
+  renderQueue();
+});
+
+document.getElementById("btnDownloadJsonl").addEventListener("click", () => {
+  if (!queue.length) return;
+  const text = queue.map(m => JSON.stringify(m)).join("\n") + "\n";
+  downloadText(`moments_${Date.now()}.jsonl`, text);
+});
+
+document.getElementById("btnResetDials").addEventListener("click", () => {
+  setDials({});
+  render();
+});
+
+function renderQueue() {
+  document.getElementById("queueCount").textContent = String(queue.length);
+  document.getElementById("queuePreview").textContent = queue.length
+    ? queue.map(m => JSON.stringify(m)).join("\n")
+    : '(empty — click "Add to Song Queue" to build a multi-moment .jsonl file)';
+}
+
+// Try auto-loading signatures.json from sibling/crate paths when served over HTTP.
+(async () => {
+  for (const url of ["./crates/erza-heart/signatures.json", "./signatures.json"]) {
+    try {
+      const resp = await fetch(url);
+      if (resp.ok) {
+        populatePicker(await resp.json(), url);
+        render();
+        return;
+      }
+    } catch (_) {}
+  }
+  document.getElementById("sigStatus").textContent =
+    "Opened via file:// — use the file picker above to load signatures.json.";
+  render();
+})();
+</script>
+</body>
+</html>

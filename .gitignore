@@ -1,0 +1,64 @@
+# Rust build artifacts (keep Cargo.lock for reproducible binary builds)
+**/target/
+**/*.rs.bk
+**/*.pdb
+
+# Runtime heart state, databases, daemon locks, logs, and temp runs
+**/heart-data/
+erza-heart-v2/outbox/
+erza-heart-v2/feed-runs/
+erza-heart-v2/demo-run/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.pid
+daemon.lock
+heart.lock
+*.log
+*.tmp
+*.zip
+*.tar.gz
+
+# Large ML weights & ONNX Runtime binaries (downloaded locally)
+erza-heart-v2/models/
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.bin
+
+# Python virtual environments & bytecode caches
+tools-env/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Personal / copyrighted audio libraries, large WAV captures & studio renders
+listening/
+*.mp3
+piano-notes/*.wav
+erza-studio/engines/
+erza-studio/instruments/
+erza-studio/renders/
+erza-studio/vst3/
+erza-studio/instruments-catalog.json
+
+# Environment secrets (keep .env.example)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

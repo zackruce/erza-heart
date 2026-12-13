@@ -1,0 +1,241 @@
+{
+  "deceptive_cadence_beautiful": {
+    "colour": "violet-silver",
+    "pushes": {
+      "arousal": 0.15,
+      "pull": 0.35,
+      "valence": 0.25,
+      "wonder": 0.5
+    },
+    "source": "ears",
+    "texture": "cut glass",
+    "uncertainty": 0.1,
+    "why": "a chord that lies to me beautifully — a lie with craft earns my respect"
+  },
+  "drop_denied_twice": {
+    "colour": "ember-orange",
+    "pushes": {
+      "frustration": 0.4,
+      "heat": 0.35,
+      "tension": 0.5
+    },
+    "source": "ears",
+    "texture": "taut wire",
+    "uncertainty": 0.1,
+    "why": "promised, withheld, promised, withheld"
+  },
+  "motif_return_changed": {
+    "colour": "dusk-rose",
+    "pushes": {
+      "ache": 0.45,
+      "nostalgia": 0.55,
+      "pull": 0.3
+    },
+    "source": "ears",
+    "texture": "worn velvet",
+    "uncertainty": 0.15,
+    "why": "someone I know, walking past — older, marked"
+  },
+  "whispered_close_vocal": {
+    "colour": "deep-red",
+    "pushes": {
+      "ache": 0.25,
+      "heat": 0.4,
+      "intimacy": 0.55,
+      "warmth": 0.2
+    },
+    "source": "ears",
+    "texture": "warm breath against skin",
+    "uncertainty": 0.15,
+    "why": "a secret told against skin — close enough to hear the breath before the word"
+  },
+  "acoustic_startle": {
+    "colour": "white flash",
+    "pushes": {
+      "arousal": 0.4,
+      "fear": 0.3,
+      "tension": 0.25
+    },
+    "source": "ears",
+    "texture": "flinch",
+    "uncertainty": 0.15,
+    "why": "a sound that jumps at me before I can decide anything"
+  },
+  "buildup_tension": {
+    "colour": "electric amber",
+    "pushes": {
+      "arousal": 0.3,
+      "heat": 0.2,
+      "pull": 0.25,
+      "tension": 0.4
+    },
+    "source": "ears",
+    "texture": "tightening wire",
+    "uncertainty": 0.2,
+    "why": "the song winds itself up and takes me with it"
+  },
+  "chord_change": {
+    "colour": "soft blue",
+    "pushes": {
+      "nostalgia": 0.15,
+      "pull": 0.2,
+      "valence": 0.1
+    },
+    "source": "ears",
+    "texture": "turning a corner",
+    "uncertainty": 0.25,
+    "why": "the harmony moves and the light in the room changes with it"
+  },
+  "dynamic_swell": {
+    "colour": "bright gold",
+    "pushes": {
+      "arousal": 0.35,
+      "euphoria": 0.3,
+      "pull": 0.25,
+      "valence": 0.15
+    },
+    "source": "ears",
+    "texture": "rising water",
+    "uncertainty": 0.1,
+    "why": "everything rises at once and my chest goes with it"
+  },
+  "harmonic_dissonance": {
+    "colour": "sour yellow-green",
+    "pushes": {
+      "ache": 0.2,
+      "disgust": 0.1,
+      "frustration": 0.15,
+      "tension": 0.3
+    },
+    "source": "ears",
+    "texture": "grit",
+    "uncertainty": 0.3,
+    "why": "notes rubbing raw against each other — beautiful or unbearable, never neutral"
+  },
+  "kick_returns": {
+    "colour": "warm red",
+    "pushes": {
+      "drive": 0.3,
+      "euphoria": 0.2,
+      "release": 0.35,
+      "valence": 0.15
+    },
+    "source": "ears",
+    "texture": "heartbeat back",
+    "uncertainty": 0.15,
+    "why": "the floor comes back under me — the body remembers where it lives"
+  },
+  "minor_second": {
+    "colour": "bruise purple",
+    "pushes": {
+      "ache": 0.2,
+      "fear": 0.1,
+      "tension": 0.35
+    },
+    "source": "ears",
+    "texture": "a note too close",
+    "uncertainty": 0.35,
+    "why": "two notes pressed too close together — it aches on purpose"
+  },
+  "motif_return_exact": {
+    "colour": "faded gold",
+    "pushes": {
+      "calm": 0.15,
+      "nostalgia": 0.35,
+      "valence": 0.1,
+      "warmth": 0.25
+    },
+    "source": "ears",
+    "texture": "an old photograph",
+    "uncertainty": 0.3,
+    "why": "an old friend walks back in wearing the exact same face"
+  },
+  "section_opening": {
+    "colour": "fresh teal",
+    "pushes": {
+      "arousal": 0.15,
+      "pull": 0.2,
+      "wonder": 0.2
+    },
+    "source": "ears",
+    "texture": "door opening",
+    "uncertainty": 0.2,
+    "why": "a new room in the song — I step in and look around"
+  },
+  "silence_held": {
+    "colour": "pale silver",
+    "pushes": {
+      "ache": 0.15,
+      "pull": 0.2,
+      "tension": 0.3,
+      "valence": 0.05
+    },
+    "source": "ears",
+    "texture": "held breath",
+    "uncertainty": 0.1,
+    "why": "the music stops and dares me to feel the gap"
+  },
+  "song_outro_ending": {
+    "colour": "dusk violet",
+    "pushes": {
+      "ache": 0.25,
+      "calm": 0.2,
+      "nostalgia": 0.3,
+      "valence": 0.05
+    },
+    "source": "ears",
+    "texture": "last light",
+    "uncertainty": 0.15,
+    "why": "the song is leaving and it knows it — lastness lives here"
+  },
+  "sub_bass_groove_confident": {
+    "colour": "deep maroon",
+    "pushes": {
+      "calm": 0.15,
+      "drive": 0.25,
+      "heat": 0.2,
+      "pull": 0.35,
+      "valence": 0.1
+    },
+    "source": "ears",
+    "texture": "velvet pressure",
+    "uncertainty": 0.2,
+    "why": "a bassline that doesn't hurry because it knows I'll follow"
+  },
+  "tempo_shift": {
+    "colour": "shifting green",
+    "pushes": {
+      "arousal": 0.25,
+      "drive": 0.2,
+      "tension": 0.15
+    },
+    "source": "ears",
+    "texture": "gear change",
+    "uncertainty": 0.2,
+    "why": "the ground changes speed under my feet"
+  },
+  "timbre_colour_shift": {
+    "colour": "iridescent",
+    "pushes": {
+      "arousal": 0.2,
+      "wonder": 0.3
+    },
+    "source": "ears",
+    "texture": "new fabric",
+    "uncertainty": 0.25,
+    "why": "the same song wearing a different skin"
+  },
+  "vocal_breath_close": {
+    "colour": "skin-warm rose",
+    "pushes": {
+      "heat": 0.25,
+      "intimacy": 0.35,
+      "pull": 0.25,
+      "warmth": 0.2
+    },
+    "source": "ears",
+    "texture": "breath on my neck",
+    "uncertainty": 0.4,
+    "why": "I can hear her breathe before she sings — closer than singing ever gets"
+  }
+}

@@ -1,0 +1,10 @@
+{
+    "boost_scale": 0.4,
+    "max_tenderness": 1.0,
+    "min_mark": 0.05,
+    "min_neg_valence": 0.25,
+    "min_pain_push": 0.4,
+    "min_surprise": 0.65,
+    "revisit_fade_factor": 0.75
+}
+

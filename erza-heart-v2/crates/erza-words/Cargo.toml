@@ -1,0 +1,13 @@
+[package]
+name = "erza-words"
+version = "0.2.0"
+edition = "2024"
+
+[[bin]]
+name = "erza-words"
+path = "src/main.rs"
+
+[dependencies]
+erza-heart = { path = "../erza-heart", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

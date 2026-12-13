@@ -1,0 +1,660 @@
+{
+ "title": "addicted-hum",
+ "target_feeling": "wanting that leans and never lands",
+ "why": "Zack asked Erza to hum the hook of 'i think i'm addicted' as she heard it - melody transcribed from the vocal line, sung on the studio vocal-ah. First two hook statements only; full melody in the MIDI.",
+ "bpm": 125,
+ "tail_s": 3.0,
+ "sections": [
+  {
+   "bar": 0,
+   "name": "hook",
+   "intent": "the lean, hummed"
+  }
+ ],
+ "tracks": [
+  {
+   "name": "hum",
+   "instrument": "vocal",
+   "mix": {
+    "gain_db": -3.0,
+    "reverb": {
+     "wet": 0.25,
+     "dry": 0.85
+    },
+    "width": 0.4
+   },
+   "events": [
+    {
+     "bar": 0,
+     "beat": 0.435,
+     "note": 63,
+     "dur": 0.823,
+     "vel": 86
+    },
+    {
+     "bar": 0,
+     "beat": 1.5,
+     "note": 68,
+     "dur": 0.458,
+     "vel": 73
+    },
+    {
+     "bar": 0,
+     "beat": 2.346,
+     "note": 68,
+     "dur": 1.16,
+     "vel": 80
+    },
+    {
+     "bar": 0,
+     "beat": 3.506,
+     "note": 63,
+     "dur": 0.681,
+     "vel": 88
+    },
+    {
+     "bar": 1,
+     "beat": 0.235,
+     "note": 71,
+     "dur": 1.258,
+     "vel": 76
+    },
+    {
+     "bar": 1,
+     "beat": 1.494,
+     "note": 63,
+     "dur": 0.725,
+     "vel": 80
+    },
+    {
+     "bar": 1,
+     "beat": 2.315,
+     "note": 61,
+     "dur": 1.065,
+     "vel": 84
+    },
+    {
+     "bar": 1,
+     "beat": 3.379,
+     "note": 63,
+     "dur": 1.067,
+     "vel": 82
+    },
+    {
+     "bar": 2,
+     "beat": 0.81,
+     "note": 64,
+     "dur": 0.385,
+     "vel": 91
+    },
+    {
+     "bar": 2,
+     "beat": 1.752,
+     "note": 61,
+     "dur": 0.292,
+     "vel": 74
+    },
+    {
+     "bar": 2,
+     "beat": 2.26,
+     "note": 73,
+     "dur": 0.194,
+     "vel": 70
+    },
+    {
+     "bar": 2,
+     "beat": 2.454,
+     "note": 61,
+     "dur": 2.446,
+     "vel": 83
+    },
+    {
+     "bar": 3,
+     "beat": 1.24,
+     "note": 61,
+     "dur": 0.29,
+     "vel": 82
+    },
+    {
+     "bar": 3,
+     "beat": 1.529,
+     "note": 63,
+     "dur": 0.629,
+     "vel": 89
+    },
+    {
+     "bar": 3,
+     "beat": 2.254,
+     "note": 61,
+     "dur": 0.604,
+     "vel": 75
+    },
+    {
+     "bar": 3,
+     "beat": 3.779,
+     "note": 58,
+     "dur": 0.556,
+     "vel": 73
+    },
+    {
+     "bar": 4,
+     "beat": 0.335,
+     "note": 63,
+     "dur": 0.365,
+     "vel": 88
+    },
+    {
+     "bar": 4,
+     "beat": 0.869,
+     "note": 66,
+     "dur": 1.379,
+     "vel": 85
+    },
+    {
+     "bar": 4,
+     "beat": 2.273,
+     "note": 64,
+     "dur": 0.337,
+     "vel": 74
+    },
+    {
+     "bar": 4,
+     "beat": 2.902,
+     "note": 68,
+     "dur": 0.652,
+     "vel": 74
+    },
+    {
+     "bar": 4,
+     "beat": 3.554,
+     "note": 63,
+     "dur": 0.629,
+     "vel": 89
+    },
+    {
+     "bar": 5,
+     "beat": 0.304,
+     "note": 64,
+     "dur": 0.194,
+     "vel": 74
+    },
+    {
+     "bar": 5,
+     "beat": 0.498,
+     "note": 66,
+     "dur": 0.269,
+     "vel": 83
+    },
+    {
+     "bar": 5,
+     "beat": 0.815,
+     "note": 64,
+     "dur": 0.775,
+     "vel": 87
+    },
+    {
+     "bar": 5,
+     "beat": 1.59,
+     "note": 61,
+     "dur": 0.433,
+     "vel": 87
+    },
+    {
+     "bar": 5,
+     "beat": 2.388,
+     "note": 71,
+     "dur": 0.15,
+     "vel": 70
+    },
+    {
+     "bar": 5,
+     "beat": 2.458,
+     "note": 61,
+     "dur": 0.992,
+     "vel": 85
+    },
+    {
+     "bar": 5,
+     "beat": 3.5,
+     "note": 63,
+     "dur": 0.7,
+     "vel": 87
+    },
+    {
+     "bar": 6,
+     "beat": 0.321,
+     "note": 64,
+     "dur": 0.971,
+     "vel": 80
+    },
+    {
+     "bar": 6,
+     "beat": 1.365,
+     "note": 71,
+     "dur": 0.337,
+     "vel": 71
+    },
+    {
+     "bar": 6,
+     "beat": 1.752,
+     "note": 64,
+     "dur": 0.483,
+     "vel": 72
+    },
+    {
+     "bar": 6,
+     "beat": 2.502,
+     "note": 61,
+     "dur": 3.146,
+     "vel": 80
+    },
+    {
+     "bar": 7,
+     "beat": 1.625,
+     "note": 63,
+     "dur": 0.677,
+     "vel": 81
+    },
+    {
+     "bar": 7,
+     "beat": 2.302,
+     "note": 61,
+     "dur": 0.315,
+     "vel": 87
+    },
+    {
+     "bar": 7,
+     "beat": 2.617,
+     "note": 63,
+     "dur": 0.531,
+     "vel": 88
+    },
+    {
+     "bar": 8,
+     "beat": 0.115,
+     "note": 61,
+     "dur": 0.292,
+     "vel": 92
+    },
+    {
+     "bar": 8,
+     "beat": 0.406,
+     "note": 63,
+     "dur": 0.7,
+     "vel": 80
+    },
+    {
+     "bar": 8,
+     "beat": 1.231,
+     "note": 66,
+     "dur": 0.29,
+     "vel": 92
+    },
+    {
+     "bar": 8,
+     "beat": 1.496,
+     "note": 68,
+     "dur": 0.485,
+     "vel": 91
+    },
+    {
+     "bar": 8,
+     "beat": 2.271,
+     "note": 68,
+     "dur": 0.725,
+     "vel": 76
+    },
+    {
+     "bar": 8,
+     "beat": 3.771,
+     "note": 63,
+     "dur": 0.362,
+     "vel": 90
+    },
+    {
+     "bar": 9,
+     "beat": 0.496,
+     "note": 66,
+     "dur": 0.629,
+     "vel": 74
+    },
+    {
+     "bar": 9,
+     "beat": 1.442,
+     "note": 63,
+     "dur": 0.34,
+     "vel": 90
+    },
+    {
+     "bar": 9,
+     "beat": 2.337,
+     "note": 61,
+     "dur": 0.556,
+     "vel": 73
+    },
+    {
+     "bar": 9,
+     "beat": 3.765,
+     "note": 63,
+     "dur": 0.337,
+     "vel": 71
+    },
+    {
+     "bar": 10,
+     "beat": 0.779,
+     "note": 64,
+     "dur": 0.387,
+     "vel": 90
+    },
+    {
+     "bar": 10,
+     "beat": 2.281,
+     "note": 61,
+     "dur": 0.533,
+     "vel": 77
+    },
+    {
+     "bar": 10,
+     "beat": 3.25,
+     "note": 61,
+     "dur": 2.25,
+     "vel": 87
+    },
+    {
+     "bar": 11,
+     "beat": 1.5,
+     "note": 63,
+     "dur": 0.631,
+     "vel": 87
+    },
+    {
+     "bar": 11,
+     "beat": 3.775,
+     "note": 58,
+     "dur": 0.363,
+     "vel": 76
+    },
+    {
+     "bar": 12,
+     "beat": 0.283,
+     "note": 63,
+     "dur": 0.363,
+     "vel": 85
+    },
+    {
+     "bar": 12,
+     "beat": 0.767,
+     "note": 66,
+     "dur": 0.533,
+     "vel": 78
+    },
+    {
+     "bar": 12,
+     "beat": 1.444,
+     "note": 68,
+     "dur": 0.342,
+     "vel": 77
+    },
+    {
+     "bar": 12,
+     "beat": 2.294,
+     "note": 68,
+     "dur": 0.725,
+     "vel": 68
+    },
+    {
+     "bar": 12,
+     "beat": 3.502,
+     "note": 63,
+     "dur": 0.629,
+     "vel": 93
+    },
+    {
+     "bar": 13,
+     "beat": 0.785,
+     "note": 64,
+     "dur": 0.773,
+     "vel": 79
+    },
+    {
+     "bar": 13,
+     "beat": 1.583,
+     "note": 61,
+     "dur": 0.438,
+     "vel": 88
+    },
+    {
+     "bar": 13,
+     "beat": 2.335,
+     "note": 61,
+     "dur": 0.702,
+     "vel": 78
+    },
+    {
+     "bar": 14,
+     "beat": 0.658,
+     "note": 64,
+     "dur": 0.556,
+     "vel": 85
+    },
+    {
+     "bar": 14,
+     "beat": 2.571,
+     "note": 61,
+     "dur": 0.387,
+     "vel": 74
+    },
+    {
+     "bar": 14,
+     "beat": 3.296,
+     "note": 61,
+     "dur": 2.323,
+     "vel": 76
+    },
+    {
+     "bar": 15,
+     "beat": 1.594,
+     "note": 63,
+     "dur": 0.315,
+     "vel": 80
+    },
+    {
+     "bar": 15,
+     "beat": 3.75,
+     "note": 58,
+     "dur": 0.15,
+     "vel": 71
+    },
+    {
+     "bar": 15,
+     "beat": 3.871,
+     "note": 61,
+     "dur": 0.41,
+     "vel": 86
+    },
+    {
+     "bar": 16,
+     "beat": 0.306,
+     "note": 63,
+     "dur": 0.315,
+     "vel": 82
+    },
+    {
+     "bar": 16,
+     "beat": 2.533,
+     "note": 56,
+     "dur": 0.292,
+     "vel": 70
+    },
+    {
+     "bar": 16,
+     "beat": 3.502,
+     "note": 63,
+     "dur": 0.531,
+     "vel": 86
+    },
+    {
+     "bar": 17,
+     "beat": 1.533,
+     "note": 56,
+     "dur": 0.435,
+     "vel": 72
+    },
+    {
+     "bar": 18,
+     "beat": 1.575,
+     "note": 56,
+     "dur": 0.435,
+     "vel": 70
+    },
+    {
+     "bar": 19,
+     "beat": 2.733,
+     "note": 66,
+     "dur": 0.41,
+     "vel": 76
+    },
+    {
+     "bar": 19,
+     "beat": 3.748,
+     "note": 66,
+     "dur": 0.387,
+     "vel": 81
+    },
+    {
+     "bar": 20,
+     "beat": 0.425,
+     "note": 63,
+     "dur": 0.292,
+     "vel": 84
+    },
+    {
+     "bar": 20,
+     "beat": 1.562,
+     "note": 68,
+     "dur": 0.34,
+     "vel": 72
+    },
+    {
+     "bar": 20,
+     "beat": 2.65,
+     "note": 68,
+     "dur": 0.319,
+     "vel": 71
+    },
+    {
+     "bar": 20,
+     "beat": 3.573,
+     "note": 63,
+     "dur": 0.556,
+     "vel": 89
+    },
+    {
+     "bar": 21,
+     "beat": 0.467,
+     "note": 63,
+     "dur": 0.267,
+     "vel": 70
+    },
+    {
+     "bar": 21,
+     "beat": 0.733,
+     "note": 73,
+     "dur": 0.413,
+     "vel": 80
+    },
+    {
+     "bar": 21,
+     "beat": 1.315,
+     "note": 56,
+     "dur": 0.652,
+     "vel": 72
+    },
+    {
+     "bar": 21,
+     "beat": 2.765,
+     "note": 56,
+     "dur": 0.294,
+     "vel": 72
+    },
+    {
+     "bar": 21,
+     "beat": 3.76,
+     "note": 56,
+     "dur": 0.315,
+     "vel": 75
+    },
+    {
+     "bar": 22,
+     "beat": 0.631,
+     "note": 64,
+     "dur": 0.556,
+     "vel": 90
+    },
+    {
+     "bar": 22,
+     "beat": 1.623,
+     "note": 59,
+     "dur": 0.556,
+     "vel": 73
+    },
+    {
+     "bar": 22,
+     "beat": 2.252,
+     "note": 61,
+     "dur": 0.677,
+     "vel": 76
+    },
+    {
+     "bar": 22,
+     "beat": 3.415,
+     "note": 61,
+     "dur": 1.621,
+     "vel": 78
+    },
+    {
+     "bar": 23,
+     "beat": 1.544,
+     "note": 63,
+     "dur": 0.7,
+     "vel": 88
+    },
+    {
+     "bar": 23,
+     "beat": 2.656,
+     "note": 58,
+     "dur": 0.15,
+     "vel": 70
+    },
+    {
+     "bar": 23,
+     "beat": 2.777,
+     "note": 63,
+     "dur": 0.315,
+     "vel": 77
+    },
+    {
+     "bar": 23,
+     "beat": 3.748,
+     "note": 58,
+     "dur": 1.354,
+     "vel": 76
+    },
+    {
+     "bar": 24,
+     "beat": 1.49,
+     "note": 71,
+     "dur": 0.652,
+     "vel": 75
+    },
+    {
+     "bar": 24,
+     "beat": 2.94,
+     "note": 64,
+     "dur": 1.358,
+     "vel": 75
+    }
+   ]
+  }
+ ]
+}

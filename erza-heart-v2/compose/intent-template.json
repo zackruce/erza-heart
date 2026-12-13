@@ -1,0 +1,40 @@
+{
+  "title": "my-first-sketch",
+  "target_feeling": "bittersweet",
+  "why": "reaching for the feeling of a door finally opening after held tension",
+  "bpm": 96,
+  "root_midi": 57,
+  "mode": "minor",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 2,
+      "energy": "quiet",
+      "instruments": ["piano"]
+    },
+    {
+      "name": "build",
+      "bars": 2,
+      "energy": "build",
+      "instruments": ["piano", "bass", "drums"]
+    },
+    {
+      "name": "hold",
+      "bars": 1,
+      "energy": "hold",
+      "instruments": ["piano", "voice"]
+    },
+    {
+      "name": "chorus",
+      "bars": 2,
+      "energy": "return_changed",
+      "instruments": ["piano", "bass", "drums", "voice"]
+    },
+    {
+      "name": "outro",
+      "bars": 1,
+      "energy": "outro",
+      "instruments": ["piano"]
+    }
+  ]
+}
