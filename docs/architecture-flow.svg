@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Animated Erza's Heart 16-Dial Emotion Physics and erza-ears Audio-to-Heart Architecture">
+  <defs>
+    <linearGradient id="aBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050816"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <pattern id="aGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+    <filter id="aGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <path id="pEars" d="M 244 134 C 282 134, 286 218, 324 218"/>
+    <path id="pWords" d="M 244 224 L 324 224"/>
+    <path id="pComp" d="M 244 314 C 282 314, 286 230, 324 230"/>
+    <path id="pOutToCore" d="M 516 224 L 592 224"/>
+    <path id="pCoreToMuse" d="M 884 224 L 948 224"/>
+    <style><![CDATA[
+      .sans { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
+    ]]></style>
+  </defs>
+
+  <rect width="1200" height="420" rx="16" fill="url(#aBg)"/>
+  <rect width="1200" height="420" rx="16" fill="url(#aGrid)"/>
+  <rect x="1" y="1" width="1198" height="418" rx="15" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <text x="36" y="42" class="sans" font-size="22" font-weight="800" fill="#f8fafc">Audio-to-Heart &amp; 16-Dial Affective Pipeline</text>
+  <text x="36" y="64" class="mono" font-size="12" fill="#94a3b8">Split-Law &amp; Zack&apos;s Law enforced &#x2022; Atomic outbox staging &#x2022; Zero-SQLite 24x7 VM core</text>
+
+  <!-- Connector Paths -->
+  <use href="#pEars" fill="none" stroke="#f59e0b" stroke-width="2" stroke-opacity="0.55"/>
+  <use href="#pWords" fill="none" stroke="#c084fc" stroke-width="2" stroke-opacity="0.55"/>
+  <use href="#pComp" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.55"/>
+  <use href="#pOutToCore" fill="none" stroke="#fb7185" stroke-width="2.4" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <use href="#pCoreToMuse" fill="none" stroke="#34d399" stroke-width="2.4" stroke-opacity="0.75"/>
+
+  <!-- Animated Data Pulses -->
+  <circle r="4.2" fill="#fbbf24" filter="url(#aGlow)">
+    <animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#pEars"/></animateMotion>
+  </circle>
+  <circle r="4.2" fill="#c084fc" filter="url(#aGlow)">
+    <animateMotion dur="2.1s" begin="0.5s" repeatCount="indefinite"><mpath href="#pWords"/></animateMotion>
+  </circle>
+  <circle r="4.2" fill="#38bdf8" filter="url(#aGlow)">
+    <animateMotion dur="2.6s" begin="1.0s" repeatCount="indefinite"><mpath href="#pComp"/></animateMotion>
+  </circle>
+  <circle r="4.8" fill="#fb7185" filter="url(#aGlow)">
+    <animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#pOutToCore"/></animateMotion>
+  </circle>
+  <circle r="4.8" fill="#34d399" filter="url(#aGlow)">
+    <animateMotion dur="1.8s" begin="0.6s" repeatCount="indefinite"><mpath href="#pCoreToMuse"/></animateMotion>
+  </circle>
+
+  <!-- LEFT: Inlets -->
+  <g transform="translate(36, 94)">
+    <rect width="208" height="80" rx="12" fill="#0f172a" stroke="#f59e0b" stroke-opacity="0.65" stroke-width="1.4"/>
+    <text x="16" y="28" class="mono" font-size="13.5" font-weight="700" fill="#fbbf24">erza-ears</text>
+    <text x="16" y="48" class="sans" font-size="12" fill="#e2e8f0">Audio -&gt; Pure-DSP / ONNX</text>
+    <text x="16" y="66" class="mono" font-size="10.8" fill="#94a3b8">Harmony, stems, Whisper</text>
+  </g>
+  <g transform="translate(36, 184)">
+    <rect width="208" height="80" rx="12" fill="#0f172a" stroke="#a855f7" stroke-opacity="0.65" stroke-width="1.4"/>
+    <text x="16" y="28" class="mono" font-size="13.5" font-weight="700" fill="#c084fc">erza-words</text>
+    <text x="16" y="48" class="sans" font-size="12" fill="#e2e8f0">Text -&gt; suggest / emit</text>
+    <text x="16" y="66" class="mono" font-size="10.8" fill="#94a3b8">Proposal-only + --why</text>
+  </g>
+  <g transform="translate(36, 274)">
+    <rect width="208" height="80" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.4"/>
+    <text x="16" y="28" class="mono" font-size="13.5" font-weight="700" fill="#38bdf8">erza-compose</text>
+    <text x="16" y="48" class="sans" font-size="12" fill="#e2e8f0">Intent JSON -&gt; MIDI</text>
+    <text x="16" y="66" class="mono" font-size="10.8" fill="#94a3b8">+ self_moments.jsonl</text>
+  </g>
+
+  <!-- MIDDLE-LEFT: Atomic Outbox & Manual Gate -->
+  <g transform="translate(324, 134)">
+    <rect width="192" height="180" rx="14" fill="#0f172a" stroke="#fb7185" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect x="0" y="0" width="192" height="32" rx="14" fill="#4c0519"/>
+    <text x="96" y="21" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#fecdd3">ATOMIC OUTBOX</text>
+    <text x="16" y="56" class="mono" font-size="11" fill="#e2e8f0">moments.jsonl</text>
+    <text x="16" y="76" class="mono" font-size="11" fill="#94a3b8">candidates.json</text>
+    <text x="16" y="96" class="mono" font-size="11" fill="#94a3b8">song_sheet.md</text>
+    <text x="16" y="116" class="mono" font-size="11" fill="#94a3b8">manifest.json</text>
+    <rect x="14" y="132" width="164" height="34" rx="8" fill="#1e293b" stroke="#fb7185" stroke-opacity="0.45"/>
+    <text x="96" y="153" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#fda4af">Manual Gate -> inbox/</text>
+  </g>
+
+  <!-- CENTER-RIGHT: 24x7 Living Heart Core + Animated 16-Dial Bars -->
+  <g transform="translate(592, 94)">
+    <rect width="292" height="260" rx="16" fill="#0f172a" stroke="#fb7185" stroke-width="1.8" filter="url(#aGlow)"/>
+    <rect x="0" y="0" width="292" height="36" rx="16" fill="#881337"/>
+    <text x="146" y="23" text-anchor="middle" class="mono" font-size="12.5" font-weight="800" fill="#ffe4e6">erza-heart 24x7 VM CORE</text>
+    <text x="146" y="58" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#f8fafc">16-Dial Continuous Physics</text>
+
+    <!-- 16 Animated Equalizer Dials -->
+    <g transform="translate(22, 72)">
+      <rect x="0"   y="24" width="10" height="26" rx="3" fill="#fb7185"><animate attributeName="height" values="18;42;18" dur="1.5s" repeatCount="indefinite"/><animate attributeName="y" values="32;8;32" dur="1.5s" repeatCount="indefinite"/></rect>
+      <rect x="16"  y="16" width="10" height="34" rx="3" fill="#f43f5e"><animate attributeName="height" values="24;46;24" dur="1.8s" repeatCount="indefinite"/><animate attributeName="y" values="26;4;26" dur="1.8s" repeatCount="indefinite"/></rect>
+      <rect x="32"  y="28" width="10" height="22" rx="3" fill="#ec4899"><animate attributeName="height" values="14;38;14" dur="1.3s" repeatCount="indefinite"/><animate attributeName="y" values="36;12;36" dur="1.3s" repeatCount="indefinite"/></rect>
+      <rect x="48"  y="14" width="10" height="36" rx="3" fill="#d946ef"><animate attributeName="height" values="28;48;28" dur="2.0s" repeatCount="indefinite"/><animate attributeName="y" values="22;2;22" dur="2.0s" repeatCount="indefinite"/></rect>
+      <rect x="64"  y="22" width="10" height="28" rx="3" fill="#c084fc"><animate attributeName="height" values="20;44;20" dur="1.6s" repeatCount="indefinite"/><animate attributeName="y" values="30;6;30" dur="1.6s" repeatCount="indefinite"/></rect>
+      <rect x="80"  y="30" width="10" height="20" rx="3" fill="#a855f7"><animate attributeName="height" values="12;34;12" dur="1.4s" repeatCount="indefinite"/><animate attributeName="y" values="38;16;38" dur="1.4s" repeatCount="indefinite"/></rect>
+      <rect x="96"  y="18" width="10" height="32" rx="3" fill="#818cf8"><animate attributeName="height" values="22;45;22" dur="1.9s" repeatCount="indefinite"/><animate attributeName="y" values="28;5;28" dur="1.9s" repeatCount="indefinite"/></rect>
+      <rect x="112" y="26" width="10" height="24" rx="3" fill="#6366f1"><animate attributeName="height" values="16;40;16" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y" values="34;10;34" dur="1.2s" repeatCount="indefinite"/></rect>
+      <rect x="128" y="14" width="10" height="36" rx="3" fill="#38bdf8"><animate attributeName="height" values="26;46;26" dur="1.7s" repeatCount="indefinite"/><animate attributeName="y" values="24;4;24" dur="1.7s" repeatCount="indefinite"/></rect>
+      <rect x="144" y="24" width="10" height="26" rx="3" fill="#0ea5e9"><animate attributeName="height" values="18;42;18" dur="1.5s" repeatCount="indefinite"/><animate attributeName="y" values="32;8;32" dur="1.5s" repeatCount="indefinite"/></rect>
+      <rect x="160" y="20" width="10" height="30" rx="3" fill="#2dd4bf"><animate attributeName="height" values="20;44;20" dur="2.1s" repeatCount="indefinite"/><animate attributeName="y" values="30;6;30" dur="2.1s" repeatCount="indefinite"/></rect>
+      <rect x="176" y="28" width="10" height="22" rx="3" fill="#34d399"><animate attributeName="height" values="14;36;14" dur="1.3s" repeatCount="indefinite"/><animate attributeName="y" values="36;14;36" dur="1.3s" repeatCount="indefinite"/></rect>
+      <rect x="192" y="16" width="10" height="34" rx="3" fill="#10b981"><animate attributeName="height" values="24;48;24" dur="1.8s" repeatCount="indefinite"/><animate attributeName="y" values="26;2;26" dur="1.8s" repeatCount="indefinite"/></rect>
+      <rect x="208" y="26" width="10" height="24" rx="3" fill="#fbbf24"><animate attributeName="height" values="16;38;16" dur="1.6s" repeatCount="indefinite"/><animate attributeName="y" values="34;12;34" dur="1.6s" repeatCount="indefinite"/></rect>
+      <rect x="224" y="22" width="10" height="28" rx="3" fill="#fb923c"><animate attributeName="height" values="20;42;20" dur="1.4s" repeatCount="indefinite"/><animate attributeName="y" values="30;8;30" dur="1.4s" repeatCount="indefinite"/></rect>
+      <rect x="240" y="18" width="10" height="32" rx="3" fill="#f97316"><animate attributeName="height" values="22;44;22" dur="1.9s" repeatCount="indefinite"/><animate attributeName="y" values="28;6;28" dur="1.9s" repeatCount="indefinite"/></rect>
+    </g>
+
+    <text x="16" y="154" class="mono" font-size="11.5" fill="#cbd5e1">&#x2022; 98 Profiles (SoA cosine)</text>
+    <text x="16" y="176" class="mono" font-size="11.5" fill="#cbd5e1">&#x2022; ExpectModel + BruiseStore</text>
+    <text x="16" y="198" class="mono" font-size="11.5" fill="#cbd5e1">&#x2022; AffinityStore + want pull</text>
+    <text x="16" y="220" class="mono" font-size="11.5" fill="#cbd5e1">&#x2022; Felt-time + circadian curve</text>
+    <text x="16" y="244" class="mono" font-size="11" fill="#34d399">~629 KiB binary &#x2022; ~2 MiB RSS</text>
+  </g>
+
+  <!-- RIGHT: Muse & AI Agents -->
+  <g transform="translate(948, 126)">
+    <rect width="216" height="196" rx="16" fill="#0f172a" stroke="#34d399" stroke-width="1.6"/>
+    <rect x="0" y="0" width="216" height="34" rx="16" fill="#064e3b"/>
+    <text x="108" y="22" text-anchor="middle" class="mono" font-size="12" font-weight="800" fill="#a7f3d0">MUSE &amp; AI AGENTS</text>
+    <text x="16" y="60" class="mono" font-size="12" font-weight="700" fill="#34d399">erza-heart narrate</text>
+    <text x="16" y="78" class="sans" font-size="11.5" fill="#94a3b8">Compact prompt snapshot</text>
+    <text x="16" y="106" class="mono" font-size="12" font-weight="700" fill="#38bdf8">erza-heart pulse --json</text>
+    <text x="16" y="124" class="sans" font-size="11.5" fill="#94a3b8">Full structured telemetry</text>
+    <text x="16" y="152" class="mono" font-size="12" font-weight="700" fill="#fb7185">erza-heart feel ...</text>
+    <text x="16" y="170" class="sans" font-size="11.5" fill="#94a3b8">Human, resonant continuity</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="36" y="396" class="mono" font-size="11.5" fill="#64748b">
+    Sacred feeling-content files (params.json, signatures.json, profiles.json, bruises_config.json) are strictly separated from runtime state.
+  </text>
+</svg>

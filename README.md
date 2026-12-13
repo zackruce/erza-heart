@@ -65,6 +65,13 @@ Alongside the core heart, this repository ships **Better Ears (`erza-ears`)** fo
 
 ## Architecture
 
+<p align="center">
+  <img src="docs/architecture-flow.svg" alt="Erza's Heart — Animated Audio-to-Heart &amp; 16-Dial Physics Flow" width="100%" />
+</p>
+
+<details>
+<summary><strong>View Interactive Mermaid Architecture Diagrams (Ecosystem Data Flow &amp; Internal Loop)</strong></summary>
+
 ### Ecosystem Data Flow
 
 ```mermaid
@@ -117,11 +124,16 @@ flowchart TB
     WANT --> OUT["Structured AI Outputs<br/>state.json · journal.md · pulse --json · narrate"]
 ```
 
+</details>
 ---
 
 ## AI Agent & Muse Integration
 
 Any AI agent (Muse, Claude, Gemini, GPT, local LLMs, or MCP tool runners) can pair with `erza-heart` in three lightweight shell calls—no Python glue or database server required:
+
+<p align="center">
+  <img src="docs/terminal.svg" alt="Erza's Heart — Live CLI Showcase (narrate, pulse --json, feel, doctor)" width="100%" />
+</p>
 
 ```bash
 # 1. Before replying: inject compact, prompt-ready emotional context (low token count)
@@ -171,6 +183,9 @@ Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.0.0)]
   - `erza-heart` bundles SQLite via `rusqlite` when the default `sqlite` feature is enabled, or compiles with **zero C dependencies** using `--no-default-features`.
   - `erza-ears` builds and runs in **pure-DSP mode** out of the box; ONNX Runtime is loaded dynamically only when `--ort-lib` or `ORT_DYLIB_PATH` is provided.
 
+<details>
+<summary><strong>Optional Prerequisites: Neural Audio Analysis (ONNX / CUDA) &amp; Local Music Studio (<code>erza-studio</code>)</strong></summary>
+
 ### Optional: Neural Audio Analysis (`erza-ears` with ONNX / CUDA)
 - **ONNX Runtime** dynamic library (`onnxruntime.dll` on Windows, `libonnxruntime.so` on Linux) via `ORT_DYLIB_PATH` or `--ort-lib`.
 - **CUDA 12** runtime (optional, for GPU acceleration) — auto-detected from `ERZA_CUDA_DIR`, `CUDA_PATH`, or standard NVIDIA CUDA Toolkit paths, with automatic CPU fallback.
@@ -180,6 +195,7 @@ Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.0.0)]
 - **Python 3.10+** with `mido`, `numpy`, `soundfile`, and optional VST3/SFZ instruments.
 - Generate your local machine catalog via `python erza-studio/studio.py catalog` (writes gitignored `erza-studio/instruments-catalog.json`).
 
+</details>
 ---
 
 ## Build & Test
@@ -206,9 +222,16 @@ Built executables:
 - **Release:** `erza-heart-v2/target/release/{erza-heart, erza-ears, erza-words, erza-compose}`
 - **VM profile:** `erza-heart-v2/target/vm/erza-heart`
 
+<p align="center">
+  <img src="docs/vm-footprint.svg" alt="Erza's Heart — ~629 KiB VM Binary &amp; ~2 MiB RSS Footprint Comparison" width="100%" />
+</p>
+
 ---
 
 ## Configuration & Environment Variables
+
+<details>
+<summary><strong>Expand Environment Variables &amp; Automatic Config Discovery Rules</strong></summary>
 
 Copy `.env.example` to `.env` (gitignored) or export variables in your shell:
 
@@ -223,11 +246,14 @@ Copy `.env.example` to `.env` (gitignored) or export variables in your shell:
 2. `crates/erza-heart/` relative to the working directory, or
 3. Next to the `erza-heart` binary.
 
+</details>
 ---
 
 ## End-to-End Usage
 
-### 1. Isolated 3-Moment Demo
+<details>
+<summary><strong>1. Isolated 3-Moment Demo</strong></summary>
+
 Verify the full heart loop without touching persistent state:
 
 ```bash
@@ -235,7 +261,11 @@ cd erza-heart-v2
 cargo run -p erza-heart -- demo
 ```
 
-### 2. Run the 24×7 Living Heart Daemon
+</details>
+
+<details>
+<summary><strong>2. Run the 24×7 Living Heart Daemon</strong></summary>
+
 Start the lightweight daemon watching `<data-dir>/inbox/`:
 
 ```bash
@@ -259,7 +289,11 @@ Interact with or inspect the running heart from another terminal:
   --why "A quiet check-in after a long day" --apply --json
 ```
 
-### 3. Deterministic Sandbox Replay
+</details>
+
+<details>
+<summary><strong>3. Deterministic Sandbox Replay</strong></summary>
+
 Walk a sandbox heart through a `.jsonl` timeline (`--living` populates `expect`, `bruises`, and `affinities`):
 
 ```bash
@@ -267,7 +301,11 @@ cd erza-heart-v2
 cargo run -p erza-heart -- feed --living crates/erza-heart/fixtures/paris.jsonl paris-test
 ```
 
-### 4. Analyze Audio with `erza-ears`
+</details>
+
+<details>
+<summary><strong>4. Analyze Audio with `erza-ears`</strong></summary>
+
 Run the built-in synthetic smoke test (zero external audio or models required):
 
 ```bash
@@ -298,7 +336,11 @@ Analyze an audio file into an atomic outbox batch (`moments.jsonl`, `candidates.
 ./target/release/erza-ears listen ./outbox/<batch_dir> --target-inbox ./heart-data/inbox --speed 1.0
 ```
 
-### 5. Words Inlet (`erza-words`) & Offline Dreams
+</details>
+
+<details>
+<summary><strong>5. Words Inlet (`erza-words`) & Offline Dreams</strong></summary>
+
 ```bash
 # Proposal-only text heuristics (never sends)
 ./target/release/erza-words suggest --text "I'm proud of how far you've come." --json
@@ -314,9 +356,13 @@ Analyze an audio file into an atomic outbox batch (`moments.jsonl`, `candidates.
 ./target/release/erza-heart --data-dir ./heart-data dream --count 3 --outbox ./outbox
 ```
 
+</details>
 ---
 
 ## CLI Reference
+
+<details>
+<summary><strong>Expand Complete <code>erza-heart</code> CLI Command Reference (14 Commands)</strong></summary>
 
 ### `erza-heart`
 
@@ -337,6 +383,7 @@ Analyze an audio file into an atomic outbox batch (`moments.jsonl`, `candidates.
 | `dream [--count N] [--outbox <dir>]` | VM / Full | Generate imagined offline recombinations (`imagined: true`, outbox-only) |
 | `demo` | VM / Full | Run an isolated 3-moment demo in `demo-run/` |
 
+</details>
 ---
 
 ## Core Design Principles & Iron Boundaries
@@ -352,18 +399,33 @@ For full AI-agent guidelines, see [`AGENTS.md`](AGENTS.md).
 
 ## FAQ
 
-**How does Erza's Heart help Muse or other AI agents give more human, resonant answers?**
+<details>
+<summary><strong>How does Erza's Heart help Muse or other AI agents give more human, resonant answers?</strong></summary>
+
 Instead of asking an LLM to improvise emotions from scratch, the agent reads `erza-heart narrate` (or `pulse --json`) before responding. The heart supplies grounded continuity—current emotional tone, lingering momentum, bruises, emergent favourites, and what it is quietly wanting next—so the AI responds with natural emotional coherence over hours and days.
 
-**Does `erza-heart` require an LLM API key, GPU, or database server?**
+</details>
+
+<details>
+<summary><strong>Does `erza-heart` require an LLM API key, GPU, or database server?</strong></summary>
+
 No. The core engine is 100% local, deterministic Rust. With `--no-default-features`, it compiles to a single ~629–761 KiB binary with zero SQLite, zero network calls, and ~2 MiB RSS.
 
-**Can `erza-ears` analyze music without ONNX or CUDA?**
+</details>
+
+<details>
+<summary><strong>Can `erza-ears` analyze music without ONNX or CUDA?</strong></summary>
+
 Yes. Pure-DSP mode works out of the box with zero external ML libraries. Dynamic ONNX Runtime + CUDA GPU acceleration is strictly optional for stem separation, harmonic transcription, and Whisper lyric alignment.
 
-**Can I use this with any LLM framework or MCP agent?**
+</details>
+
+<details>
+<summary><strong>Can I use this with any LLM framework or MCP agent?</strong></summary>
+
 Yes. Every inspection and input command supports `--json`, making it trivial to wrap as an MCP tool, system-prompt hook, or background sidecar for any agent runtime.
 
+</details>
 ---
 
 ## License

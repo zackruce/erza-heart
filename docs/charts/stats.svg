@@ -1,1 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="370" viewBox="0 0 1200 370" role="img" aria-label="16 emotional dials, 98 emotion profiles, 629 KiB core, 2 MiB RSS"><rect width="1200" height="370" rx="16" fill="#0d1117"/><g font-family="Segoe UI, Helvetica, Arial, sans-serif"><text x="48" y="64" font-size="30" font-weight="700" fill="#fff">A living heart, by the numbers</text><rect x="48" y="110" width="260" height="200" rx="18" fill="#161b22" stroke="#db61a2" stroke-width="3"/><text x="178" y="196" text-anchor="middle" font-size="44" font-weight="800" fill="#db61a2">16</text><text x="178" y="240" text-anchor="middle" font-size="21" fill="#fff">interacting</text><text x="178" y="270" text-anchor="middle" font-size="17" fill="#9fb3c8">emotional dials</text><rect x="332" y="110" width="260" height="200" rx="18" fill="#161b22" stroke="#8957e5" stroke-width="3"/><text x="462" y="196" text-anchor="middle" font-size="44" font-weight="800" fill="#8957e5">98</text><text x="462" y="240" text-anchor="middle" font-size="21" fill="#fff">emotion</text><text x="462" y="270" text-anchor="middle" font-size="17" fill="#9fb3c8">profiles</text><rect x="616" y="110" width="260" height="200" rx="18" fill="#161b22" stroke="#10b981" stroke-width="3"/><text x="746" y="196" text-anchor="middle" font-size="44" font-weight="800" fill="#10b981">~629 KiB</text><text x="746" y="240" text-anchor="middle" font-size="21" fill="#fff">VM core</text><text x="746" y="270" text-anchor="middle" font-size="17" fill="#9fb3c8">zero SQLite</text><rect x="900" y="110" width="260" height="200" rx="18" fill="#161b22" stroke="#f59e0b" stroke-width="3"/><text x="1030" y="196" text-anchor="middle" font-size="44" font-weight="800" fill="#f59e0b">~2 MiB</text><text x="1030" y="240" text-anchor="middle" font-size="21" fill="#fff">RSS, 24×7</text><text x="1030" y="270" text-anchor="middle" font-size="17" fill="#9fb3c8">zero GPU · zero LLM calls</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="16 emotional dials, 98 emotion profiles, 629 KiB VM core, 2 MiB RSS">
+  <defs>
+    <linearGradient id="sBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <pattern id="sGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+    <filter id="sGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style><![CDATA[
+      .sans { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
+    ]]></style>
+  </defs>
+
+  <rect width="1200" height="340" rx="16" fill="url(#sBg)"/>
+  <rect width="1200" height="340" rx="16" fill="url(#sGrid)"/>
+  <rect x="1" y="1" width="1198" height="338" rx="15" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <text x="44" y="50" class="sans" font-size="26" font-weight="800" fill="#f8fafc">A living heart, by the numbers</text>
+  <text x="44" y="74" class="mono" font-size="12.5" fill="#94a3b8">Deterministic Rust affective engine &#x2022; 49/49 workspace tests &#x2022; 37/37 zero-SQLite VM tests</text>
+
+  <!-- Card 1: 16 Dials -->
+  <g transform="translate(44, 102)">
+    <rect width="260" height="202" rx="16" fill="#0f172a" stroke="#f43f5e" stroke-opacity="0.55" stroke-width="1.6"/>
+    <rect x="0" y="0" width="260" height="5" rx="2.5" fill="#fb7185">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="2.6s" repeatCount="indefinite"/>
+    </rect>
+    <text x="130" y="82" text-anchor="middle" class="sans" font-size="48" font-weight="800" fill="#fb7185" filter="url(#sGlow)">16</text>
+    <text x="130" y="116" text-anchor="middle" class="sans" font-size="18" font-weight="700" fill="#f8fafc">Interacting Dials</text>
+    <text x="130" y="140" text-anchor="middle" class="sans" font-size="13.5" fill="#94a3b8">Momentum, saturation &amp; hysteresis</text>
+    <!-- Animated mini bar -->
+    <rect x="34" y="166" width="192" height="8" rx="4" fill="#1e293b"/>
+    <rect x="34" y="166" width="160" height="8" rx="4" fill="#fb7185">
+      <animate attributeName="width" values="110;186;148;172;110" dur="5s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- Card 2: 98 Profiles -->
+  <g transform="translate(328, 102)">
+    <rect width="260" height="202" rx="16" fill="#0f172a" stroke="#a855f7" stroke-opacity="0.55" stroke-width="1.6"/>
+    <rect x="0" y="0" width="260" height="5" rx="2.5" fill="#c084fc">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="2.9s" begin="0.4s" repeatCount="indefinite"/>
+    </rect>
+    <text x="130" y="82" text-anchor="middle" class="sans" font-size="48" font-weight="800" fill="#c084fc" filter="url(#sGlow)">98</text>
+    <text x="130" y="116" text-anchor="middle" class="sans" font-size="18" font-weight="700" fill="#f8fafc">Emotion Profiles</text>
+    <text x="130" y="140" text-anchor="middle" class="sans" font-size="13.5" fill="#94a3b8">Zero-alloc SoA cosine recognition</text>
+    <rect x="34" y="166" width="192" height="8" rx="4" fill="#1e293b"/>
+    <rect x="34" y="166" width="174" height="8" rx="4" fill="#c084fc">
+      <animate attributeName="width" values="135;190;155;180;135" dur="5.6s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- Card 3: ~629 KiB VM Core -->
+  <g transform="translate(612, 102)">
+    <rect width="260" height="202" rx="16" fill="#0f172a" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.6"/>
+    <rect x="0" y="0" width="260" height="5" rx="2.5" fill="#34d399">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="2.4s" begin="0.8s" repeatCount="indefinite"/>
+    </rect>
+    <text x="130" y="82" text-anchor="middle" class="sans" font-size="42" font-weight="800" fill="#34d399" filter="url(#sGlow)">~629 KiB</text>
+    <text x="130" y="116" text-anchor="middle" class="sans" font-size="18" font-weight="700" fill="#f8fafc">24x7 VM Binary</text>
+    <text x="130" y="140" text-anchor="middle" class="sans" font-size="13.5" fill="#94a3b8">Zero SQLite &#x2022; ~761 KiB Linux</text>
+    <rect x="34" y="166" width="192" height="8" rx="4" fill="#1e293b"/>
+    <rect x="34" y="166" width="44" height="8" rx="4" fill="#34d399">
+      <animate attributeName="width" values="38;54;38" dur="3.4s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- Card 4: ~2 MiB RSS -->
+  <g transform="translate(896, 102)">
+    <rect width="260" height="202" rx="16" fill="#0f172a" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.6"/>
+    <rect x="0" y="0" width="260" height="5" rx="2.5" fill="#fbbf24">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="2.7s" begin="1.2s" repeatCount="indefinite"/>
+    </rect>
+    <text x="130" y="82" text-anchor="middle" class="sans" font-size="44" font-weight="800" fill="#fbbf24" filter="url(#sGlow)">~2 MiB</text>
+    <text x="130" y="116" text-anchor="middle" class="sans" font-size="18" font-weight="700" fill="#f8fafc">Resident RAM (RSS)</text>
+    <text x="130" y="140" text-anchor="middle" class="sans" font-size="13.5" fill="#94a3b8">Zero GPU &#x2022; Zero LLM API calls</text>
+    <rect x="34" y="166" width="192" height="8" rx="4" fill="#1e293b"/>
+    <rect x="34" y="166" width="32" height="8" rx="4" fill="#fbbf24">
+      <animate attributeName="width" values="28;42;28" dur="3.8s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+</svg>
