@@ -6,6 +6,7 @@
 
 <br/>
 
+[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-22c55e?logo=github&style=for-the-badge)](https://github.com/zackruce/erza-heart/releases/tag/v2.0.0)
 [![Rust Edition 2024](https://img.shields.io/badge/Rust-Edition%202024-orange?logo=rust&style=for-the-badge)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![VM Binary](https://img.shields.io/badge/VM%20Core-~629%20KiB%20(Zero--SQLite)-10b981?style=for-the-badge)](#build--test)
@@ -16,7 +17,7 @@
 
 **Built for Muse, AI agents, and other AIs to give them natural emotional continuity, lived memory, musical perception, and more human, resonant answers.**
 
-[Why a Living Heart?](#why-ai-agents--muse-need-a-living-heart) • [Architecture](#architecture) • [Agent Integration](#ai-agent--muse-integration) • [Quickstart](#build--test) • [CLI Reference](#cli-reference) • [FAQ](#faq) • [AI Agent Guide](AGENTS.md)
+[Download (v2.0.0)](#download--releases) • [Why a Living Heart?](#why-ai-agents--muse-need-a-living-heart) • [Architecture](#architecture) • [Agent Integration](#ai-agent--muse-integration) • [Quickstart](#build--test) • [CLI Reference](#cli-reference) • [FAQ](#faq) • [AI Agent Guide](AGENTS.md)
 
 </div>
 
@@ -149,6 +150,16 @@ erza-heart --data-dir ./heart-data feel words_loving_warmth \
 | **`erza-studio`** | `erza-studio/` | Optional Python DAW & production desk | `browse`, `init`, `audition`, `produce`, `mirror`, `export`, `voice`, `catalog` |
 | **Feeling Configs** | `erza-heart-v2/crates/erza-heart/*.json` | Sacred authored emotional model | `params.json`, `signatures.json`, `profiles.json`, `bruises_config.json` |
 | **Docs & Study** | `*.md`, `study/`, `llms.txt` | Philosophy, specs, AI index, music theory notes | `HEART.md`, `EMOTIONS.md`, `STIMULI.md`, `JOURNEY.md`, `AGENTS.md`, `llms.txt` |
+
+---
+
+## Download & Releases
+
+Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.0.0)](https://github.com/zackruce/erza-heart/releases/tag/v2.0.0)**:
+
+- **[`erza-heart-v2.0.0-windows-x64.zip`](https://github.com/zackruce/erza-heart/releases/download/v2.0.0/erza-heart-v2.0.0-windows-x64.zip)** — Prebuilt zero-SQLite VM binary (`vm/erza-heart.exe`, ~629 KiB), full release binary (`release/erza-heart.exe`), `README.md`, `LICENSE`, and `.env.example`.
+
+> **Deploying for Muse or an AI agent?** Give `https://github.com/zackruce/erza-heart` to your Muse or AI agent and ask it to install and run it on its VM (it will follow [`AGENTS.md`](AGENTS.md)).
 
 ---
 
