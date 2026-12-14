@@ -1533,7 +1533,7 @@ fn build_doctor_report(dir: &Path) -> DoctorReport {
         "affinities.jsonl",
         "expect_model.json",
         "spans.jsonl",
-        "unmapped.jsonl",
+        "unmapped_states.jsonl",
     ];
     let mut files = Vec::with_capacity(tracked.len());
     let mut total_data_bytes = 0u64;
@@ -1620,6 +1620,74 @@ fn cmd_doctor(dir: &Path, args: &[String]) -> Result<(), String> {
         );
         for w in &rep.warnings {
             println!("    warning:    {w}");
+        }
+    }
+    Ok(())
+}
+
+fn cmd_compact(dir: &Path, args: &[String]) -> Result<(), String> {
+    let mut as_json = false;
+    let mut max_mb: f64 = 16.0;
+    let mut keep_lines: usize = 2000;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            "--max-mb" => {
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--max-mb requires a number".to_string())?;
+                max_mb = v
+                    .parse::<f64>()
+                    .map_err(|_| format!("invalid --max-mb '{v}'"))?;
+                if !max_mb.is_finite() || max_mb <= 0.0 {
+                    return Err("--max-mb must be > 0".to_string());
+                }
+                i += 2;
+            }
+            "--keep-lines" => {
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--keep-lines requires a number".to_string())?;
+                keep_lines = v
+                    .parse::<usize>()
+                    .map_err(|_| format!("invalid --keep-lines '{v}'"))?;
+                i += 2;
+            }
+            other => {
+                return Err(format!(
+                    "unknown compact flag '{other}' (use: --max-mb N | --keep-lines N | --json)"
+                ));
+            }
+        }
+    }
+
+    let max_bytes = (max_mb * 1024.0 * 1024.0).round() as u64;
+    let reports = ledger::compact_data_dir(dir, max_bytes, keep_lines).map_err(|e| e.to_string())?;
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&reports).map_err(|e| e.to_string())?
+        );
+    } else if reports.is_empty() {
+        println!(
+            "compact: all logs in {} are within {:.1} MiB — nothing rotated.",
+            dir.display(),
+            max_mb
+        );
+    } else {
+        for r in &reports {
+            println!(
+                "compact: {} ({:.1} KiB -> {:.1} KiB, kept {} lines) archived -> {}",
+                r.file,
+                r.original_bytes as f64 / 1024.0,
+                r.new_bytes as f64 / 1024.0,
+                r.kept_lines,
+                r.archived_path
+            );
         }
     }
     Ok(())
@@ -1986,6 +2054,7 @@ fn print_usage() {
          \x20 narrate [--json]                        Compact prompt-ready living-heart narration (zero-SQLite)\n\
          \x20 arc [--limit N] [--json]                Bounded-tail emotional trajectory & causal arc (zero-SQLite)\n\
          \x20 doctor [--json]                         Check VM config, files, inbox backlog & binary footprint mode\n\
+         \x20 compact [--max-mb N] [--keep-lines N]   Archive & trim oversized 24x7 VM logs safely into archive/\n\
          \x20 want [--json]                           Inspect current imbalance, racing anticipation & restorative pull\n\
          \x20 feel <stimulus> [--why ...] [--apply]   Speak a single moment to the heart (inbox or --apply + pulse)\n\
          \x20 feed [--living] <moments.jsonl> [label] Walk a sandbox heart through a moments file\n\
@@ -2055,6 +2124,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         "narrate" => cmd_narrate(&dir, &rest[1..]),
         "arc" => cmd_arc(&dir, &rest[1..]),
         "doctor" => cmd_doctor(&dir, &rest[1..]),
+        "compact" => cmd_compact(&dir, &rest[1..]),
         "feel" => cmd_feel(&dir, &rest[1..]),
         "query" => cmd_query(&dir, &rest[1..]),
         "dream" => cmd_dream(&dir, &rest[1..]),
@@ -2085,7 +2155,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             }
         }
         other => Err(format!(
-            "unknown command: {other} (use: daemon | status | pulse | narrate | arc | doctor | want | feel | feed | expect | bruises | affinities | query | dream | demo | help)"
+            "unknown command: {other} (use: daemon | status | pulse | narrate | arc | doctor | compact | want | feel | feed | expect | bruises | affinities | query | dream | demo | help)"
         )),
     }
 }

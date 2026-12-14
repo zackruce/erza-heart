@@ -5,9 +5,9 @@
 //! daemon lock, and crash-safe inbox ingestion.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -21,6 +21,20 @@ use crate::signatures::{self, Signature};
 use crate::state::{HeartState, Params, SpanRecord};
 
 const PARTIAL_FILE_GRACE: Duration = Duration::from_millis(250);
+/// Default maximum bytes read from the tail of `ledger.jsonl` when warming the
+/// in-memory deduplication set on daemon startup (8 MiB keeps startup O(1) RAM).
+pub const DEFAULT_DEDUP_TAIL_BYTES: u64 = 8 * 1024 * 1024;
+/// Default cap on deduplication keys loaded on startup (~50k recent moments).
+pub const DEFAULT_MAX_DEDUP_KEYS: usize = 50_000;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RotateReport {
+    pub file: String,
+    pub original_bytes: u64,
+    pub archived_path: String,
+    pub kept_lines: usize,
+    pub new_bytes: u64,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransitionRecord {
@@ -270,16 +284,175 @@ pub fn load_snapshot(dir: &Path) -> Option<HeartState> {
 }
 
 pub fn load_seen_dedup_keys(dir: &Path) -> HashSet<String> {
+    load_seen_dedup_keys_bounded(dir, DEFAULT_DEDUP_TAIL_BYTES, DEFAULT_MAX_DEDUP_KEYS)
+}
+
+/// Bounded tail-seek loader for recent `ledger.jsonl` dedup keys so 24x7 VM
+/// restarts stay O(1) in RAM and startup time even on multi-month ledgers.
+pub fn load_seen_dedup_keys_bounded(
+    dir: &Path,
+    max_tail_bytes: u64,
+    max_keys: usize,
+) -> HashSet<String> {
     let mut seen = HashSet::new();
+    if max_tail_bytes == 0 || max_keys == 0 {
+        return seen;
+    }
     let path = dir.join("ledger.jsonl");
-    if let Ok(text) = fs::read_to_string(path) {
-        for line in text.lines().filter(|l| !l.trim().is_empty()) {
-            if let Ok(m) = serde_json::from_str::<Moment>(line) {
-                seen.insert(m.dedup_key());
+    let Ok(mut file) = File::open(&path) else {
+        return seen;
+    };
+    let Ok(meta) = file.metadata() else {
+        return seen;
+    };
+    let len = meta.len();
+    if len == 0 {
+        return seen;
+    }
+
+    let start = len.saturating_sub(max_tail_bytes);
+    if file.seek(SeekFrom::Start(start)).is_err() {
+        return seen;
+    }
+
+    let mut raw = Vec::with_capacity((len - start) as usize);
+    if file.read_to_end(&mut raw).is_err() {
+        return seen;
+    }
+    let text = String::from_utf8_lossy(&raw);
+    let mut lines = text.lines();
+    if start > 0 {
+        // Discard potentially truncated first line when seeking mid-file.
+        let _ = lines.next();
+    }
+
+    let mut ring: VecDeque<String> = VecDeque::with_capacity(max_keys.min(4096));
+    for line in lines.filter(|l| !l.trim().is_empty()) {
+        if let Ok(m) = serde_json::from_str::<Moment>(line) {
+            if ring.len() == max_keys {
+                ring.pop_front();
             }
+            ring.push_back(m.dedup_key());
         }
     }
+    seen.extend(ring);
     seen
+}
+
+/// Safely rotate an append-only log file when it exceeds `max_bytes`:
+/// copies the full file into `dir/archive/<stem>-<unix_s>.<ext>` first (never
+/// losing history), then atomically replaces the active file with only the last
+/// `keep_tail_lines` lines so 24x7 VM disks stay bounded.
+pub fn rotate_log_if_needed(
+    dir: &Path,
+    filename: &str,
+    max_bytes: u64,
+    keep_tail_lines: usize,
+) -> io::Result<Option<RotateReport>> {
+    let path = dir.join(filename);
+    let meta = match fs::metadata(&path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let original_bytes = meta.len();
+    if original_bytes <= max_bytes {
+        return Ok(None);
+    }
+
+    let archive_dir = dir.join("archive");
+    fs::create_dir_all(&archive_dir)?;
+    let ts = unix_now_s().floor() as u64;
+    let stem = Path::new(filename)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("log");
+    let ext = Path::new(filename)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("log");
+    let mut archive_path = archive_dir.join(format!("{stem}-{ts}.{ext}"));
+    let mut seq = 1u32;
+    while archive_path.exists() {
+        archive_path = archive_dir.join(format!("{stem}-{ts}-{seq}.{ext}"));
+        seq += 1;
+    }
+
+    // 1. Archive full file durably before modifying active log.
+    fs::copy(&path, &archive_path)?;
+
+    // 2. Stream the file line-by-line keeping only the last `keep_tail_lines` in RAM.
+    let mut tail: VecDeque<String> = VecDeque::with_capacity(keep_tail_lines.min(4096));
+    if keep_tail_lines > 0 {
+        let reader = BufReader::new(File::open(&path)?);
+        for line in reader.lines() {
+            let line = line?;
+            if tail.len() == keep_tail_lines {
+                tail.pop_front();
+            }
+            tail.push_back(line);
+        }
+    }
+
+    // 3. Write trimmed tail to temp file, fsync, and replace active file.
+    let tmp = dir.join(format!("{filename}.compact.tmp"));
+    let mut new_bytes = 0u64;
+    {
+        let mut f = File::create(&tmp)?;
+        for line in &tail {
+            f.write_all(line.as_bytes())?;
+            f.write_all(b"\n")?;
+            new_bytes += (line.len() + 1) as u64;
+        }
+        f.flush()?;
+        f.sync_all()?;
+    }
+
+    if let Err(err) = fs::rename(&tmp, &path) {
+        #[cfg(windows)]
+        {
+            if path.exists() {
+                let _ = fs::remove_file(&path);
+                fs::rename(&tmp, &path)?;
+            } else {
+                return Err(err);
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            return Err(err);
+        }
+    }
+
+    Ok(Some(RotateReport {
+        file: filename.to_string(),
+        original_bytes,
+        archived_path: archive_path.display().to_string(),
+        kept_lines: tail.len(),
+        new_bytes,
+    }))
+}
+
+/// Rotate any oversized append-only logs in `dir`, archiving full copies into `dir/archive/`.
+pub fn compact_data_dir(
+    dir: &Path,
+    max_bytes: u64,
+    keep_tail_lines: usize,
+) -> io::Result<Vec<RotateReport>> {
+    let logs = [
+        "ledger.jsonl",
+        "transitions.jsonl",
+        "journal.md",
+        "unmapped_states.jsonl",
+        "spans.jsonl",
+    ];
+    let mut reports = Vec::new();
+    for name in logs {
+        if let Some(rep) = rotate_log_if_needed(dir, name, max_bytes, keep_tail_lines)? {
+            reports.push(rep);
+        }
+    }
+    Ok(reports)
 }
 
 fn unix_now_s() -> f64 {
@@ -877,4 +1050,105 @@ pub fn process_inbox_once_cached(
 
     Ok(summary)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn bounded_dedup_loader_caps_keys_and_seeks_tail() {
+        let dir = std::env::temp_dir().join(format!("erza_ledger_dedup_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let path = dir.join("ledger.jsonl");
+        let mut f = File::create(&path).unwrap();
+        let mut first_key = String::new();
+        let mut last_key = String::new();
+        for i in 0..200 {
+            let m = Moment {
+                ts: i as f64,
+                source: "ears".into(),
+                stimulus: format!("stim_{i}"),
+                why: "test moment".into(),
+                uncertainty: 0.1,
+                surprise: 0.2,
+                pushes: HashMap::new(),
+                colour: None,
+                texture: None,
+                imagined: None,
+                novelty: None,
+                lastness: None,
+                surprise_source: None,
+            };
+            if i == 0 {
+                first_key = m.dedup_key();
+            }
+            if i == 199 {
+                last_key = m.dedup_key();
+            }
+            writeln!(f, "{}", serde_json::to_string(&m).unwrap()).unwrap();
+        }
+        f.flush().unwrap();
+
+        let keys = load_seen_dedup_keys_bounded(&dir, 4096, 20);
+        assert_eq!(keys.len(), 20, "must cap at max_keys");
+        assert!(keys.contains(&last_key), "must keep newest dedup key");
+        assert!(!keys.contains(&first_key), "must drop oldest dedup key");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn compact_data_dir_archives_full_log_and_trims_active_tail() {
+        let dir = std::env::temp_dir().join(format!("erza_ledger_compact_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let path = dir.join("transitions.jsonl");
+        let mut f = File::create(&path).unwrap();
+        for i in 0..50 {
+            writeln!(f, "{{\"idx\":{i},\"pad\":\"0123456789abcdef\"}}").unwrap();
+        }
+        f.flush().unwrap();
+        let orig_len = fs::metadata(&path).unwrap().len();
+        assert!(orig_len > 1000);
+
+        // Rotate anything > 500 bytes, keeping last 10 lines.
+        let reports = compact_data_dir(&dir, 500, 10).unwrap();
+        assert_eq!(reports.len(), 1);
+        assert_eq!(reports[0].file, "transitions.jsonl");
+        assert_eq!(reports[0].original_bytes, orig_len);
+        assert_eq!(reports[0].kept_lines, 10);
+        assert!(reports[0].new_bytes < orig_len);
+
+        // Verify archive holds full original content (50 lines).
+        let arch = PathBuf::from(&reports[0].archived_path);
+        assert!(arch.exists(), "archive file must exist");
+        let arch_lines: Vec<String> = fs::read_to_string(&arch)
+            .unwrap()
+            .lines()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(arch_lines.len(), 50);
+
+        // Verify active file holds only the last 10 lines (idx 40..49).
+        let active_lines: Vec<String> = fs::read_to_string(&path)
+            .unwrap()
+            .lines()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(active_lines.len(), 10);
+        assert!(active_lines[0].contains("\"idx\":40"));
+        assert!(active_lines[9].contains("\"idx\":49"));
+
+        // Second pass with same threshold should be a no-op.
+        let reports2 = compact_data_dir(&dir, 500, 10).unwrap();
+        assert!(reports2.is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
 
