@@ -223,6 +223,16 @@ fn run_analyze(
     );
 
     // 5. Musical Intelligence & Full Listening Score (Upgrades 2, 3, 4 — works in both ONNX and pure-DSP modes)
+    let beats_opt = if !analysis.beats_s.is_empty() {
+        Some(analysis.beats_s.as_slice())
+    } else {
+        allin1_out.as_ref().map(|a| a.beats_s.as_slice())
+    };
+    let downbeats_opt = if !analysis.downbeats_s.is_empty() {
+        Some(analysis.downbeats_s.as_slice())
+    } else {
+        allin1_out.as_ref().map(|a| a.downbeats_s.as_slice())
+    };
     let song_ctx = Some(harmony::build_song_context(
         &decoded.stereo,
         hybrid_stems.as_ref(),
@@ -230,8 +240,8 @@ fn run_analyze(
         bp_notes.as_deref(),
         vocal_notes.as_deref(),
         &lyrics,
-        allin1_out.as_ref().map(|a| a.beats_s.as_slice()),
-        allin1_out.as_ref().map(|a| a.downbeats_s.as_slice()),
+        beats_opt,
+        downbeats_opt,
         decoded.sample_rate,
         analysis.duration_s,
         &mut analysis.candidates,

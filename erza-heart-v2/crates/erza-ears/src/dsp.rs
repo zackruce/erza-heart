@@ -105,6 +105,8 @@ pub struct CandidateCue {
 pub struct AnalysisOutput {
     pub duration_s: f64,
     pub estimated_bpm: f64,
+    pub beats_s: Vec<f64>,
+    pub downbeats_s: Vec<f64>,
     pub moments: Vec<Moment>,
     pub sections: Vec<SectionSpan>,
     pub candidates: Vec<CandidateCue>,
@@ -342,6 +344,8 @@ pub fn analyze_full(
         return AnalysisOutput {
             duration_s,
             estimated_bpm: 0.0,
+            beats_s: Vec::new(),
+            downbeats_s: Vec::new(),
             moments: Vec::new(),
             sections: Vec::new(),
             candidates: Vec::new(),
@@ -396,6 +400,14 @@ pub fn analyze_full(
         }
     } else {
         estimate_bpm_fft(&mix_frames, fps, &mut planner)
+    };
+
+    // Beat & downbeat grid: prefer allin1 when available, else pure-DSP DP beat tracker
+    // so both `tempo_shift` detection and `harmony.rs` chord windows align to real beats.
+    let (beats_s, downbeats_s) = if let Some(a1) = allin1.filter(|a| a.beats_s.len() >= 8) {
+        (a1.beats_s.clone(), a1.downbeats_s.clone())
+    } else {
+        track_beats_dsp(&mix_frames, fps, estimated_bpm)
     };
 
     let enforce_sig_gate = !sigs.is_empty();
@@ -1198,11 +1210,12 @@ pub fn analyze_full(
 
     // =========================================================================
     // 6. `tempo_shift` (0.20) — robust median IBI over 8-beat window (immune to
-    //    isolated missed beats or octave-halved detections on quiet breakdowns)
+    //    isolated missed beats or octave-halved detections on quiet breakdowns).
+    //    Works with both ONNX `allin1` beats and pure-DSP DP beat tracking.
     // =========================================================================
-    if let Some(a1) = allin1.filter(|a| a.beats_s.len() >= 24) {
+    if beats_s.len() >= 24 {
         let mut local_bpms: Vec<(f64, f64)> = Vec::new();
-        for w in a1.beats_s.windows(9) {
+        for w in beats_s.windows(9) {
             let mut ibis: Vec<f64> = w
                 .windows(2)
                 .map(|p| p[1] - p[0])
@@ -1285,6 +1298,8 @@ pub fn analyze_full(
     AnalysisOutput {
         duration_s,
         estimated_bpm,
+        beats_s,
+        downbeats_s,
         moments,
         sections,
         candidates,
@@ -1419,3 +1434,196 @@ fn estimate_bpm_fft(
         (60.0 * fps / best_lag as f64 * 10.0).round() / 10.0
     }
 }
+
+/// Pure-DSP dynamic-programming beat & downbeat tracker (Ellis-style DP on onset
+/// strength with tempo-change tolerance so chord windows and `tempo_shift` work
+/// without ONNX `allin1`).
+fn track_beats_dsp(frames: &[FrameFeat], fps: f64, estimated_bpm: f64) -> (Vec<f64>, Vec<f64>) {
+    let n = frames.len();
+    if n < 32 || !estimated_bpm.is_finite() || !(45.0..=200.0).contains(&estimated_bpm) {
+        return (Vec::new(), Vec::new());
+    }
+
+    // Build normalized onset strength combining positive spectral flux and sub-bass punch.
+    let mut onset = vec![0.0f64; n];
+    let mut sub_prev = 0.0f64;
+    let mut max_o = 0.0f64;
+    for (i, f) in frames.iter().enumerate() {
+        let sub_rise = (f.sub_energy.sqrt() - sub_prev).max(0.0);
+        sub_prev = f.sub_energy.sqrt();
+        let o = f.flux + 0.35 * sub_rise;
+        onset[i] = o;
+        if o > max_o {
+            max_o = o;
+        }
+    }
+    if max_o <= 1e-9 {
+        return (Vec::new(), Vec::new());
+    }
+    let inv_max = 1.0 / max_o;
+    for o in &mut onset {
+        *o *= inv_max;
+    }
+
+    // Light 3-tap smoothing on onset envelope to avoid single-frame jitter.
+    let mut smooth = vec![0.0f64; n];
+    for i in 0..n {
+        let prev = if i > 0 { onset[i - 1] } else { onset[i] };
+        let next = if i + 1 < n { onset[i + 1] } else { onset[i] };
+        smooth[i] = 0.25 * prev + 0.50 * onset[i] + 0.25 * next;
+    }
+
+    let period = (60.0 / estimated_bpm) * fps;
+    let min_lag = (period * 0.55).round().max(4.0) as usize;
+    let max_lag = (period * 1.65).round().min((n / 2) as f64) as usize;
+    if min_lag >= max_lag {
+        return (Vec::new(), Vec::new());
+    }
+
+    // Dynamic programming: maximize sum(onset[t]) - tightness * (ln((t - prev) / period))^2
+    const TIGHTNESS: f64 = 1.6;
+    let mut score = vec![0.0f64; n];
+    let mut back = vec![usize::MAX; n];
+
+    for t in 0..n {
+        let mut best_s = smooth[t];
+        let mut best_p = usize::MAX;
+        if t >= min_lag {
+            let p_lo = t.saturating_sub(max_lag);
+            let p_hi = t - min_lag;
+            for p in p_lo..=p_hi {
+                let dt = (t - p) as f64;
+                let ratio = (dt / period).ln();
+                let cand = score[p] + smooth[t] - TIGHTNESS * ratio * ratio;
+                if cand > best_s {
+                    best_s = cand;
+                    best_p = p;
+                }
+            }
+        }
+        score[t] = best_s;
+        back[t] = best_p;
+    }
+
+    // Pick best ending beat in the last 1.5 beat periods.
+    let tail_start = n.saturating_sub(((period * 1.5).ceil() as usize).max(1));
+    let mut cur = tail_start;
+    let mut best_end = f64::NEG_INFINITY;
+    for (idx, &s) in score.iter().enumerate().skip(tail_start) {
+        if s > best_end {
+            best_end = s;
+            cur = idx;
+        }
+    }
+
+    let mut beat_frames: Vec<usize> = Vec::new();
+    while cur < n {
+        beat_frames.push(cur);
+        let prev = back[cur];
+        if prev == usize::MAX || prev >= cur {
+            break;
+        }
+        cur = prev;
+    }
+    beat_frames.reverse();
+
+    if beat_frames.len() < 4 {
+        return (Vec::new(), Vec::new());
+    }
+
+    let beats_s: Vec<f64> = beat_frames
+        .iter()
+        .map(|&idx| (frames[idx].t * 1000.0).round() / 1000.0)
+        .collect();
+
+    // Estimate 4/4 downbeat phase (0..4) by maximizing sub-bass + chroma change energy.
+    let mut phase_score = [0.0f64; 4];
+    for (bi, &idx) in beat_frames.iter().enumerate() {
+        let f = &frames[idx];
+        let chroma_shift = if bi > 0 {
+            let prev_idx = beat_frames[bi - 1];
+            1.0 - cosine12(&f.chroma, &frames[prev_idx].chroma)
+        } else {
+            0.5
+        };
+        let sub_s = f.sub_energy.sqrt();
+        phase_score[bi % 4] += 0.55 * smooth[idx] + 0.25 * sub_s + 0.20 * chroma_shift;
+    }
+    let best_phase = phase_score
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .map(|(i, _)| i)
+        .unwrap_or(0);
+
+    let downbeats_s: Vec<f64> = beats_s
+        .iter()
+        .enumerate()
+        .filter(|(bi, _)| bi % 4 == best_phase)
+        .map(|(_, &t)| t)
+        .collect();
+
+    (beats_s, downbeats_s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pure_dsp_beat_tracker_locks_onto_120_bpm_pulse_train() {
+        let sr = 44_100usize;
+        let dur_s = 12.0;
+        let n = (sr as f64 * dur_s) as usize;
+        let mut mono = vec![0.0f32; n];
+
+        // Synthesize a 120 BPM (0.5 s period) kick + bright accent every 4th beat (bar 1).
+        let beat_period_s = 0.5;
+        let mut beat_idx = 0usize;
+        while (beat_idx as f64) * beat_period_s < dur_s - 0.1 {
+            let t0 = (beat_idx as f64) * beat_period_s;
+            let start = (t0 * sr as f64) as usize;
+            let is_downbeat = beat_idx % 4 == 0;
+            let amp = if is_downbeat { 0.95f32 } else { 0.55f32 };
+            let click_len = (0.06 * sr as f64) as usize;
+            for k in 0..click_len {
+                if start + k >= n {
+                    break;
+                }
+                let env = (-12.0 * (k as f32 / click_len as f32)).exp();
+                let t = k as f32 / sr as f32;
+                let kick = (2.0 * PI * 70.0 * t).sin();
+                let snap = (2.0 * PI * 1800.0 * t).sin() * 0.4;
+                mono[start + k] += amp * env * (kick + snap);
+            }
+            beat_idx += 1;
+        }
+
+        let sigs = HashMap::new();
+        let out = analyze_mono(&mono, sr, &sigs);
+        assert!(
+            (out.estimated_bpm - 120.0).abs() <= 4.0,
+            "expected ~120 BPM, got {}",
+            out.estimated_bpm
+        );
+        assert!(
+            out.beats_s.len() >= 18,
+            "expected >= 18 tracked beats in 12s @ 120 BPM, got {}",
+            out.beats_s.len()
+        );
+        assert!(
+            out.downbeats_s.len() >= 4,
+            "expected >= 4 downbeats in 12s @ 120 BPM, got {}",
+            out.downbeats_s.len()
+        );
+        // Check median inter-beat interval is close to 0.50 s.
+        let mut ibis: Vec<f64> = out.beats_s.windows(2).map(|w| w[1] - w[0]).collect();
+        ibis.sort_by(|a, b| a.total_cmp(b));
+        let med_ibi = ibis[ibis.len() / 2];
+        assert!(
+            (med_ibi - 0.5).abs() <= 0.04,
+            "expected median IBI ~0.50s, got {med_ibi:.3}s"
+        );
+    }
+}
+
