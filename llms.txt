@@ -4,13 +4,13 @@
 
 ## Why It Exists
 
-Most AI agents and LLM assistants are emotionally stateless—they reset between prompts or simulate mood with brittle prompt adjectives. **Erza's Heart** runs alongside an AI agent (such as Muse or any LLM orchestrator) as a lightweight 24×7 Rust daemon (`~629 KiB` Windows / `~761 KiB` Linux VM binary, `~2 MiB` RSS, zero SQLite, zero GPU required) that maintains genuine continuous affective state over time:
+Most AI agents and LLM assistants are emotionally stateless—they reset between prompts or simulate mood with brittle prompt adjectives. **Erza's Heart** runs alongside an AI agent (such as Muse or any LLM orchestrator) as a lightweight 24×7 Rust daemon (`~663 KiB` Windows / `~761 KiB` Linux VM binary, `~2 MiB` RSS, zero SQLite, zero GPU required, bounded-tail dedup, archive-safe `compact` rotation) that maintains genuine continuous affective state over time:
 
 - **16 interacting emotional dials** with saturation, signed momentum, flood hysteresis, circadian/aging curves, and subjective felt-time dilation.
 - **98 authored emotion profiles** matched via zero-allocation SoA cosine recognition.
-- **Living memory stores:** learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`, `1.0..=1.25x` resonance), and desire-from-imbalance (`want`).
-- **AI-native CLI & JSON contracts:** agents read structured state via `erza-heart pulse --json`, `erza-heart narrate`, `erza-heart want --json`, `erza-heart doctor --json`, and queue experiences via `erza-heart feel <stimulus> --why "..."`.
-- **Musical & harmonic perception (`erza-ears`):** decodes WAV/MP3/FLAC/OGG/AAC into pure-DSP harmonic/structural moments (plus optional dynamic ONNX + CUDA GPU stems, harmony, and Whisper lyric alignment) so an AI can genuinely experience music.
+- **Living memory stores:** learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`, `1.0..=1.25x` resonance), bounded-tail emotional trajectory (`arc`), and desire-from-imbalance (`want`).
+- **AI-native CLI & JSON contracts:** agents read structured state via `erza-heart pulse --json`, `erza-heart narrate [--compact]`, `erza-heart arc --json`, `erza-heart want --json`, `erza-heart doctor --json`, maintain logs with `erza-heart compact --json`, and queue experiences via `erza-heart feel <stimulus> --why "..."`.
+- **Musical & harmonic perception (`erza-ears`):** decodes WAV/MP3/FLAC/OGG/AAC into pure-DSP harmonic, DP beat/downbeat tracking, and structural moments (plus optional dynamic ONNX + CUDA GPU stems, harmony, and Whisper lyric alignment) so an AI can genuinely experience music.
 
 ## Core Documentation
 
@@ -33,9 +33,9 @@ Most AI agents and LLM assistants are emotionally stateless—they reset between
 
 ```bash
 cd erza-heart-v2
-cargo test --workspace                                      # 49 tests across all 4 crates
-cargo test -p erza-heart --no-default-features              # 37 tests (zero-SQLite VM core)
-cargo build --profile vm -p erza-heart --no-default-features # ~629-761 KiB VM binary
+cargo test --workspace                                      # 55 tests across all 4 crates
+cargo test -p erza-heart --no-default-features              # 42 tests (zero-SQLite VM core)
+cargo build --profile vm -p erza-heart --no-default-features # ~663-761 KiB VM binary
 ```
 
 ## Non-Negotiable Boundaries

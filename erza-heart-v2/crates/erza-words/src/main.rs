@@ -324,6 +324,10 @@ fn parse_emit_args(args: &[String]) -> Result<EmitArgs, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version")) {
+        println!("erza-words v{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if args.len() < 2 || matches!(args[1].as_str(), "-h" | "--help" | "help") {
         print_usage();
         return;

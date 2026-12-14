@@ -561,6 +561,10 @@ fn parse_ears_args(args: &[String]) -> Result<Option<EarsCommand>, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version")) {
+        println!("erza-ears v{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     let cmd = match parse_ears_args(&args) {
         Ok(Some(c)) => c,
         Ok(None) => {

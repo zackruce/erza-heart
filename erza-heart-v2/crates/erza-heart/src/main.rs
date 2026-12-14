@@ -1283,6 +1283,7 @@ struct HeartNarration {
     bruise_count: usize,
     affinity_count: usize,
     expect_events: u64,
+    compact_line: String,
     prompt_block: String,
 }
 
@@ -1370,6 +1371,26 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
         ));
     }
 
+    let compact_dials: Vec<String> = pulse
+        .status
+        .top_dials
+        .iter()
+        .take(3)
+        .map(|(k, v)| format!("{k}={v:.2}"))
+        .collect();
+    let compact_arc = if pulse.recent_arc.window_events > 0 {
+        format!(" | arc={}", pulse.recent_arc.trend)
+    } else {
+        String::new()
+    };
+    let compact_line = format!(
+        "[Heart {} IST | {primary}{secondary} | {} | imb={:.2} race={:.2}{compact_arc}]",
+        pulse.status.ist_time,
+        compact_dials.join(","),
+        pulse.want.imbalance,
+        pulse.want.anticipation.racing,
+    );
+
     let prompt_block = lines.join("\n");
     HeartNarration {
         feeling: primary,
@@ -1387,12 +1408,14 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
         bruise_count: pulse.bruise_count,
         affinity_count: pulse.affinity_count,
         expect_events: pulse.expect_events,
+        compact_line,
         prompt_block,
     }
 }
 
 fn cmd_narrate(dir: &Path, args: &[String]) -> Result<(), String> {
     let as_json = args.iter().any(|a| a == "--json");
+    let compact = args.iter().any(|a| a == "--compact");
     let cfg = ConfigState::load(dir);
     let state = match ledger::load_snapshot(dir) {
         Some(s) => s,
@@ -1411,6 +1434,8 @@ fn cmd_narrate(dir: &Path, args: &[String]) -> Result<(), String> {
             "{}",
             serde_json::to_string_pretty(&narration).map_err(|e| e.to_string())?
         );
+    } else if compact {
+        println!("{}", narration.compact_line);
     } else {
         println!("{}", narration.prompt_block);
     }
@@ -2051,7 +2076,7 @@ fn print_usage() {
          \x20 daemon                                  Run 24x7 VM heart service (no SQLite, no ML)\n\
          \x20 status [--json]                         Inspect state.json with profiles, IST phase & aging\n\
          \x20 pulse [--json]                          Full AI-usable living-heart snapshot (feeling + want + memory)\n\
-         \x20 narrate [--json]                        Compact prompt-ready living-heart narration (zero-SQLite)\n\
+         \x20 narrate [--compact] [--json]            Compact or 1-line prompt-ready narration (zero-SQLite)\n\
          \x20 arc [--limit N] [--json]                Bounded-tail emotional trajectory & causal arc (zero-SQLite)\n\
          \x20 doctor [--json]                         Check VM config, files, inbox backlog & binary footprint mode\n\
          \x20 compact [--max-mb N] [--keep-lines N]   Archive & trim oversized 24x7 VM logs safely into archive/\n\
@@ -2064,6 +2089,7 @@ fn print_usage() {
          \x20 query [summary|history|why|spans|unmapped] [--db <p>] [--limit N]\n\
          \x20 dream [--count N] [--outbox <dir>]      Generate imagined dream moments from ledger\n\
          \x20 demo                                    Run 3-moment demo inside isolated demo-run/\n\
+         \x20 version | --version | -V                Print crate version and build footprint mode\n\
          \x20 help                                    Print this usage message"
     );
 }
@@ -2094,6 +2120,15 @@ fn run_cli(args: &[String]) -> Result<(), String> {
     match cmd {
         "help" | "-h" | "--help" => {
             print_usage();
+            Ok(())
+        }
+        "version" | "-V" | "--version" => {
+            let mode = if cfg!(feature = "sqlite") {
+                "full+sqlite"
+            } else {
+                "vm-slim (no-sqlite)"
+            };
+            println!("erza-heart v{} ({mode})", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         "demo" => demo(&PathBuf::from("demo-run")),
@@ -2315,11 +2350,19 @@ mod tests {
         assert!(narration.prompt_block.contains("[Erza's Heart |"));
         assert!(narration.prompt_block.contains("Active dials:"));
         assert!(narration.prompt_block.contains("Recent arc:"));
+        assert!(narration.compact_line.starts_with("[Heart "));
+        assert!(narration.compact_line.contains("arc="));
+        assert!(!narration.compact_line.contains('\n'));
         assert!(narration.affinity_count >= 1);
         assert!(!narration.recent_arc_summary.is_empty());
         let narr_json = serde_json::to_string_pretty(&narration).expect("narration JSON");
         assert!(narr_json.contains("\"prompt_block\""));
+        assert!(narr_json.contains("\"compact_line\""));
         assert!(narr_json.contains("\"recent_arc_summary\""));
+
+        // Verify --version / -V succeeds cleanly in CLI dispatch.
+        assert!(run_cli(&["erza-heart".into(), "--version".into()]).is_ok());
+        assert!(run_cli(&["erza-heart".into(), "-V".into()]).is_ok());
 
         let doc = build_doctor_report(&run_dir);
         assert!(doc.has_state_snapshot);

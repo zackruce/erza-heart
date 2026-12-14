@@ -58,7 +58,12 @@ erza-heart --data-dir "$ERZA_HEART_DATA_DIR" pulse --json
 
 # Compact human/prompt-ready narration (zero-SQLite, low token count)
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate --compact
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate --json
+
+# Bounded-tail emotional trajectory & 24x7 VM log maintenance (zero-SQLite)
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" arc --limit 12 --json
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" compact --json
 
 # Targeted state views
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" status --json

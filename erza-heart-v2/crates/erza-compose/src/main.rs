@@ -556,6 +556,10 @@ fn parse_compose_args(args: &[String]) -> Result<Option<ComposeCli>, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version")) {
+        println!("erza-compose v{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     let cli = match parse_compose_args(&args) {
         Ok(Some(c)) => c,
         Ok(None) => {

@@ -6,18 +6,18 @@
 
 <br/>
 
-[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-22c55e?logo=github&style=for-the-badge)](https://github.com/zackruce/erza-heart/releases/latest)
+[![Release v2.1.0](https://img.shields.io/badge/Release-v2.1.0-22c55e?logo=github&style=for-the-badge)](https://github.com/zackruce/erza-heart/releases/latest)
 [![Rust Edition 2024](https://img.shields.io/badge/Rust-Edition%202024-orange?logo=rust&style=for-the-badge)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
-[![VM Binary](https://img.shields.io/badge/VM%20Core-~629%20KiB%20(Zero--SQLite)-10b981?style=for-the-badge)](#build--test)
-[![Workspace Tests](https://img.shields.io/badge/Tests-49%20Passing-22c55e?style=for-the-badge)](#build--test)
+[![VM Binary](https://img.shields.io/badge/VM%20Core-~663%20KiB%20(Zero--SQLite)-10b981?style=for-the-badge)](#build--test)
+[![Workspace Tests](https://img.shields.io/badge/Tests-55%20Passing-22c55e?style=for-the-badge)](#build--test)
 [![AI Agent Ready](https://img.shields.io/badge/AI%20Agents-AGENTS.md%20%7C%20llms.txt-a855f7?style=for-the-badge)](AGENTS.md)
 
 <br/>
 
 **Built for Muse, AI agents, and other AIs to give them natural emotional continuity, lived memory, musical perception, and more human, resonant answers.**
 
-[Download (v2.0.0)](#download--releases) • [Why a Living Heart?](#why-ai-agents--muse-need-a-living-heart) • [Architecture](#architecture) • [Agent Integration](#ai-agent--muse-integration) • [Quickstart](#build--test) • [CLI Reference](#cli-reference) • [FAQ](#faq) • [AI Agent Guide](AGENTS.md)
+[Download (v2.1.0)](#download--releases) • [Why a Living Heart?](#why-ai-agents--muse-need-a-living-heart) • [Architecture](#architecture) • [Agent Integration](#ai-agent--muse-integration) • [Quickstart](#build--test) • [CLI Reference](#cli-reference) • [FAQ](#faq) • [AI Agent Guide](AGENTS.md)
 
 </div>
 
@@ -29,9 +29,9 @@ Most AI assistants and LLM agents are emotionally stateless—every reply starts
 
 Alongside the core heart, this repository ships **Better Ears (`erza-ears`)** for musical & harmonic perception, **`erza-words`** for conversational text-to-moment reflection, **`erza-compose`** for MIDI composition, and an optional local studio desk (**`erza-studio`**).
 
-- **Natural, Human-Resonant AI Answers:** Models **16 interacting emotional dials** with saturation, signed momentum, subjective felt-time dilation, circadian/aging curves, flood hysteresis, **98 emotion profiles**, learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`), and desire-from-imbalance (`want`).
-- **Tiny 24×7 VM Core:** `erza-heart --no-default-features` compiles with `[profile.vm]` to **~629 KiB** (Windows) / **~761 KiB** (Linux x86_64) with **zero SQLite**, **zero LLM calls**, and **zero GPU requirements**, running continuously at **~2 MiB RSS**.
-- **Pure-DSP + Optional Neural Ears (`erza-ears`):** Decodes WAV/MP3/FLAC/OGG/AAC and runs pure-DSP harmonic/structural analysis out of the box—plus optional dynamic ONNX Runtime + CUDA GPU acceleration for stem separation, transcription, and lyric alignment.
+- **Natural, Human-Resonant AI Answers:** Models **16 interacting emotional dials** with saturation, signed momentum, subjective felt-time dilation, circadian/aging curves, flood hysteresis, **98 emotion profiles**, learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`), bounded-tail emotional trajectory (`arc`), and desire-from-imbalance (`want`).
+- **Tiny 24×7 VM Core:** `erza-heart --no-default-features` compiles with `[profile.vm]` to **~663 KiB** (Windows) / **~761 KiB** (Linux x86_64) with **zero SQLite**, **zero LLM calls**, **zero GPU requirements**, bounded-tail dedup on restart, archive-safe `compact` log rotation, and **~2 MiB RSS**.
+- **Pure-DSP + Optional Neural Ears (`erza-ears`):** Decodes WAV/MP3/FLAC/OGG/AAC and runs pure-DSP harmonic, DP beat/downbeat tracking, and structural analysis out of the box—plus optional dynamic ONNX Runtime + CUDA GPU acceleration for stem separation, transcription, and lyric alignment.
 - **Strict Safety & Authorship Boundaries:** Producer tools stage atomic, manifest-verified batches into `outbox/` (`OUTBOX-CONTRACT.md`) and never auto-deliver to a live daemon inbox. Authored feeling-content configs are strictly separated from runtime state.
 
 > **Working as an AI agent or integrating Muse?** Read [`AGENTS.md`](AGENTS.md) and [`llms.txt`](llms.txt) for the iron boundaries, `--json` CLI contracts, and verification checklist.
@@ -167,9 +167,9 @@ erza-heart --data-dir ./heart-data feel words_loving_warmth \
 
 ## Download & Releases
 
-Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.0.0)](https://github.com/zackruce/erza-heart/releases/latest)**:
+Grab the prebuilt Windows x64 release directly from **[GitHub Releases (v2.1.0)](https://github.com/zackruce/erza-heart/releases/latest)**:
 
-- **[`erza-heart-v2.0.0-windows-x64.zip`](https://github.com/zackruce/erza-heart/releases/download/v2.0.0/erza-heart-v2.0.0-windows-x64.zip)** — Prebuilt zero-SQLite VM binary (`vm/erza-heart.exe`, ~629 KiB), full release binary (`release/erza-heart.exe`), `README.md`, `LICENSE`, and `.env.example`.
+- **[`erza-heart-v2.1.0-windows-x64.zip`](https://github.com/zackruce/erza-heart/releases/download/v2.1.0/erza-heart-v2.1.0-windows-x64.zip)** — Prebuilt zero-SQLite VM binary (`vm/erza-heart.exe`, ~663 KiB), full release binary (`release/erza-heart.exe`), `README.md`, `LICENSE`, and `.env.example`.
 
 > **Deploying for Muse or an AI agent?** Give `https://github.com/zackruce/erza-heart` to your Muse or AI agent and ask it to install and run it on its VM (it will follow [`AGENTS.md`](AGENTS.md)).
 
@@ -205,16 +205,16 @@ Run all Cargo commands from `erza-heart-v2/`:
 ```bash
 cd erza-heart-v2
 
-# 1. Full workspace test suite (49 tests across all 4 crates + integration + stress_bench)
+# 1. Full workspace test suite (55 tests across all 4 crates + integration + stress_bench)
 cargo test --workspace
 
-# 2. Zero-SQLite VM test suite for erza-heart (37 tests)
+# 2. Zero-SQLite VM test suite for erza-heart (42 tests)
 cargo test -p erza-heart --no-default-features
 
 # 3. Standard optimized release build (all 4 binaries)
 cargo build --release --workspace
 
-# 4. Minimal 24x7 VM binary (~629-761 KiB, zero SQLite, ~2 MiB RSS)
+# 4. Minimal 24x7 VM binary (~663-761 KiB, zero SQLite, ~2 MiB RSS)
 cargo build --profile vm -p erza-heart --no-default-features
 ```
 
@@ -362,16 +362,18 @@ Analyze an audio file into an atomic outbox batch (`moments.jsonl`, `candidates.
 ## CLI Reference
 
 <details>
-<summary><strong>Expand Complete <code>erza-heart</code> CLI Command Reference (14 Commands)</strong></summary>
+<summary><strong>Expand Complete <code>erza-heart</code> CLI Command Reference (17 Commands)</strong></summary>
 
 ### `erza-heart`
 
 | Command | Mode | Description |
 | --- | --- | --- |
-| `daemon` | VM / Full | Run the 24×7 heart service (watches `inbox/`, ticks continuously, zero SQLite) |
-| `pulse [--json]` | VM / Full | Full AI-usable living-heart snapshot (feelings, profiles, want, expect, bruises, affinities) |
-| `narrate [--json]` | VM / Full | Compact prompt-ready living-heart narration |
+| `daemon` | VM / Full | Run the 24×7 heart service (watches `inbox/`, bounded-tail dedup, ticks continuously, zero SQLite) |
+| `pulse [--json]` | VM / Full | Full AI-usable living-heart snapshot (feelings, profiles, want, recent arc, expect, bruises, affinities) |
+| `narrate [--compact] [--json]` | VM / Full | Compact or 1-line ultra-low-token prompt-ready living-heart narration |
+| `arc [--limit N] [--json]` | VM / Full | Bounded-tail emotional trajectory, trend classification & causal trigger chain (zero SQLite) |
 | `doctor [--json]` | VM / Full | Verify config resolution, state files, inbox backlog, and build footprint |
+| `compact [--max-mb N] [--keep-lines N] [--json]` | VM / Full | Archive oversized 24×7 VM logs into `archive/` before atomically trimming active files |
 | `status [--json]` | VM / Full | Inspect `state.json` with profiles, circadian phase, and felt age |
 | `want [--json]` | VM / Full | Inspect current imbalance, racing anticipation, and restorative pull |
 | `feel <stimulus> [--why ...] [--apply] [--json]` | VM / Full | Queue a moment into `inbox/` or apply immediately in sandbox mode |
@@ -382,6 +384,7 @@ Analyze an audio file into an atomic outbox batch (`moments.jsonl`, `candidates.
 | `query [summary\|history\|why\|spans\|unmapped]` | Full (`sqlite`) | On-demand SQLite query index over `ledger.jsonl` |
 | `dream [--count N] [--outbox <dir>]` | VM / Full | Generate imagined offline recombinations (`imagined: true`, outbox-only) |
 | `demo` | VM / Full | Run an isolated 3-moment demo in `demo-run/` |
+| `version \| --version \| -V` | VM / Full | Print crate version and build footprint mode (`vm-slim` vs `full+sqlite`) |
 
 </details>
 ---
