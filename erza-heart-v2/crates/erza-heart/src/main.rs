@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use erza_heart::affinities::{self, Affinity, AffinityEvent, AffinityStore};
+use erza_heart::arc::{self, EmotionalArc};
 use erza_heart::bruises::{self, Bruise, BruiseConfig, BruiseEvent, BruiseStore};
 use erza_heart::dials::Dials;
 use erza_heart::dream::{self, DreamConfig};
@@ -853,6 +854,7 @@ struct StatusSnapshot {
 struct PulseSnapshot {
     status: StatusSnapshot,
     want: WantReading,
+    recent_arc: EmotionalArc,
     bruise_count: usize,
     top_bruises: Vec<Bruise>,
     affinity_count: usize,
@@ -919,9 +921,11 @@ fn build_pulse_snapshot(dir: &Path, state: &HeartState, cfg: &ConfigState) -> Pu
         &bruises_list,
         &affinities_list,
     );
+    let recent_arc = arc::compute_arc(dir, 12).unwrap_or_else(|_| arc::summarize_arc(&[]));
     PulseSnapshot {
         status,
         want: want_reading,
+        recent_arc,
         bruise_count: bruises_list.len(),
         top_bruises: bruises_list.into_iter().take(5).collect(),
         affinity_count: affinities_list.len(),
@@ -1251,10 +1255,13 @@ fn cmd_pulse(dir: &Path, args: &[String]) -> Result<(), String> {
                 .collect();
             println!("    drawn to:  {}", d.join(", "));
         }
-    println!(
-        "    memory:    {} bruises, {} affinities, {} expect events",
-        pulse.bruise_count, pulse.affinity_count, pulse.expect_events
-    );
+        if pulse.recent_arc.window_events > 0 {
+            println!("    arc:       {}", pulse.recent_arc.summary);
+        }
+        println!(
+            "    memory:    {} bruises, {} affinities, {} expect events",
+            pulse.bruise_count, pulse.affinity_count, pulse.expect_events
+        );
     }
     Ok(())
 }
@@ -1271,6 +1278,7 @@ struct HeartNarration {
     imbalance: f64,
     racing: f64,
     want_summary: String,
+    recent_arc_summary: String,
     top_dials: Vec<(String, f64)>,
     bruise_count: usize,
     affinity_count: usize,
@@ -1352,6 +1360,9 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
             .collect();
         lines.push(format!("Warm affinities: {}.", favs.join(", ")));
     }
+    if pulse.recent_arc.window_events > 0 {
+        lines.push(format!("Recent arc: {}.", pulse.recent_arc.summary));
+    }
     if pulse.bruise_count > 0 || pulse.affinity_count > 0 || pulse.expect_events > 0 {
         lines.push(format!(
             "Memory trace: {} bruise(s), {} affinity(s), {} learned transition event(s).",
@@ -1371,6 +1382,7 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
         imbalance: pulse.want.imbalance,
         racing: pulse.want.anticipation.racing,
         want_summary: pulse.want.summary,
+        recent_arc_summary: pulse.recent_arc.summary,
         top_dials: pulse.status.top_dials,
         bruise_count: pulse.bruise_count,
         affinity_count: pulse.affinity_count,
@@ -1401,6 +1413,76 @@ fn cmd_narrate(dir: &Path, args: &[String]) -> Result<(), String> {
         );
     } else {
         println!("{}", narration.prompt_block);
+    }
+    Ok(())
+}
+
+fn cmd_arc(dir: &Path, args: &[String]) -> Result<(), String> {
+    let mut as_json = false;
+    let mut limit: usize = 12;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            "--limit" => {
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--limit requires a number".to_string())?;
+                limit = v
+                    .parse::<usize>()
+                    .map_err(|_| format!("invalid --limit '{v}'"))?;
+                i += 2;
+            }
+            other => {
+                return Err(format!(
+                    "unknown arc flag '{other}' (use: --limit N | --json)"
+                ));
+            }
+        }
+    }
+
+    let arc = arc::compute_arc(dir, limit).map_err(|e| e.to_string())?;
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&arc).map_err(|e| e.to_string())?
+        );
+    } else if arc.window_events == 0 {
+        println!("arc: no recorded transitions yet in {}", dir.display());
+    } else {
+        println!("arc: {}", arc.summary);
+        println!(
+            "  window: {} events | wall={:.1}s | tau={:.1} rings | floods={}",
+            arc.window_events, arc.window_wall_s, arc.window_tau_rings, arc.flood_episodes
+        );
+        if !arc.net_dial_shifts.is_empty() {
+            let shifts: Vec<String> = arc
+                .net_dial_shifts
+                .iter()
+                .map(|s| format!("{} {:+.2} ({:.2}->{:.2})", s.dial, s.delta, s.from, s.to))
+                .collect();
+            println!("  shifts: {}", shifts.join(", "));
+        }
+        for t in arc.triggers.iter().rev().take(6).rev() {
+            let stim = t.stimulus.as_deref().unwrap_or("-");
+            let why = t.why.as_deref().unwrap_or("");
+            println!(
+                "  t={:<8.1} [{:<11}] {:<24} -> {} (conf={:.2}){}",
+                t.ts,
+                t.kind,
+                stim,
+                t.feeling,
+                t.confidence,
+                if why.is_empty() {
+                    String::new()
+                } else {
+                    format!(" | {why}")
+                }
+            );
+        }
     }
     Ok(())
 }
@@ -1902,6 +1984,7 @@ fn print_usage() {
          \x20 status [--json]                         Inspect state.json with profiles, IST phase & aging\n\
          \x20 pulse [--json]                          Full AI-usable living-heart snapshot (feeling + want + memory)\n\
          \x20 narrate [--json]                        Compact prompt-ready living-heart narration (zero-SQLite)\n\
+         \x20 arc [--limit N] [--json]                Bounded-tail emotional trajectory & causal arc (zero-SQLite)\n\
          \x20 doctor [--json]                         Check VM config, files, inbox backlog & binary footprint mode\n\
          \x20 want [--json]                           Inspect current imbalance, racing anticipation & restorative pull\n\
          \x20 feel <stimulus> [--why ...] [--apply]   Speak a single moment to the heart (inbox or --apply + pulse)\n\
@@ -1970,6 +2053,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         "want" => cmd_want(&dir, &rest[1..]),
         "pulse" => cmd_pulse(&dir, &rest[1..]),
         "narrate" => cmd_narrate(&dir, &rest[1..]),
+        "arc" => cmd_arc(&dir, &rest[1..]),
         "doctor" => cmd_doctor(&dir, &rest[1..]),
         "feel" => cmd_feel(&dir, &rest[1..]),
         "query" => cmd_query(&dir, &rest[1..]),
@@ -2001,7 +2085,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             }
         }
         other => Err(format!(
-            "unknown command: {other} (use: daemon | status | pulse | narrate | doctor | want | feel | feed | expect | bruises | affinities | query | dream | demo | help)"
+            "unknown command: {other} (use: daemon | status | pulse | narrate | arc | doctor | want | feel | feed | expect | bruises | affinities | query | dream | demo | help)"
         )),
     }
 }
@@ -2153,13 +2237,19 @@ mod tests {
         let json = serde_json::to_string_pretty(&pulse).expect("pulse must serialize to JSON");
         assert!(json.contains("\"racing\""));
         assert!(json.contains("\"drawn_toward\""));
+        assert!(json.contains("\"recent_arc\""));
+        assert!(pulse.recent_arc.window_events >= 5);
+        assert!(!pulse.recent_arc.feeling_path.is_empty());
 
         let narration = build_heart_narration(&run_dir, &state, &cfg);
         assert!(narration.prompt_block.contains("[Erza's Heart |"));
         assert!(narration.prompt_block.contains("Active dials:"));
+        assert!(narration.prompt_block.contains("Recent arc:"));
         assert!(narration.affinity_count >= 1);
+        assert!(!narration.recent_arc_summary.is_empty());
         let narr_json = serde_json::to_string_pretty(&narration).expect("narration JSON");
         assert!(narr_json.contains("\"prompt_block\""));
+        assert!(narr_json.contains("\"recent_arc_summary\""));
 
         let doc = build_doctor_report(&run_dir);
         assert!(doc.has_state_snapshot);
