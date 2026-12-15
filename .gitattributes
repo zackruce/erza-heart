@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.wav binary
+*.ogg binary
+*.png binary
+*.jpg binary
+erza-studio/scores/** linguist-vendored
+docs/** linguist-documentation

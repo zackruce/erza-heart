@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Rust stable
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: erza-heart-v2
+
+      - name: Run full workspace tests (all 4 crates + integration + stress_bench)
+        working-directory: erza-heart-v2
+        run: cargo test --workspace
+
+      - name: Run zero-SQLite VM tests (erza-heart --no-default-features)
+        working-directory: erza-heart-v2
+        run: cargo test -p erza-heart --no-default-features
+
+      - name: Build minimal 24x7 VM binary
+        working-directory: erza-heart-v2
+        run: cargo build --profile vm -p erza-heart --no-default-features
+
+      - name: Smoke-test VM binary
+        working-directory: erza-heart-v2
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            BIN="./target/vm/erza-heart.exe"
+          else
+            BIN="./target/vm/erza-heart"
+          fi
+          "$BIN" --version
+          "$BIN" doctor --json
