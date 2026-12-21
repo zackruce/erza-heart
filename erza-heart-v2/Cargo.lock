@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "erza-heart"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rusqlite",
  "serde",

@@ -1,0 +1,96 @@
+{
+  "max_spillover": 0.22,
+  "edges": [
+    {
+      "from": "tension",
+      "to": "calm",
+      "weight": -0.20,
+      "threshold": 0.15,
+      "note": "rising tension crowds out calm"
+    },
+    {
+      "from": "release",
+      "to": "tension",
+      "weight": -0.28,
+      "threshold": 0.15,
+      "note": "release discharges held tension"
+    },
+    {
+      "from": "release",
+      "to": "calm",
+      "weight": 0.16,
+      "threshold": 0.20,
+      "note": "release opens room for calm"
+    },
+    {
+      "from": "fear",
+      "to": "calm",
+      "weight": -0.25,
+      "threshold": 0.15,
+      "note": "fear erodes calm"
+    },
+    {
+      "from": "fear",
+      "to": "tension",
+      "weight": 0.18,
+      "threshold": 0.15,
+      "note": "fear tightens the body"
+    },
+    {
+      "from": "warmth",
+      "to": "cold",
+      "weight": -0.25,
+      "threshold": 0.15,
+      "note": "warmth softens cold distance"
+    },
+    {
+      "from": "cold",
+      "to": "warmth",
+      "weight": -0.25,
+      "threshold": 0.15,
+      "note": "coldness dampens warmth"
+    },
+    {
+      "from": "intimacy",
+      "to": "warmth",
+      "weight": 0.18,
+      "threshold": 0.15,
+      "note": "intimacy carries warmth"
+    },
+    {
+      "from": "ache",
+      "to": "nostalgia",
+      "weight": 0.14,
+      "threshold": 0.20,
+      "note": "deep ache pulls at memory"
+    },
+    {
+      "from": "frustration",
+      "to": "calm",
+      "weight": -0.22,
+      "threshold": 0.15,
+      "note": "frustration erodes calm"
+    },
+    {
+      "from": "disgust",
+      "to": "warmth",
+      "weight": -0.20,
+      "threshold": 0.15,
+      "note": "disgust pulls back warmth"
+    },
+    {
+      "from": "euphoria",
+      "to": "valence",
+      "weight": 0.16,
+      "threshold": 0.20,
+      "note": "euphoria lifts overall valence"
+    },
+    {
+      "from": "bliss",
+      "to": "calm",
+      "weight": 0.16,
+      "threshold": 0.20,
+      "note": "bliss softens into calm"
+    }
+  ]
+}

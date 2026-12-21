@@ -4,12 +4,12 @@
 
 ## Why It Exists
 
-Most AI agents and LLM assistants are emotionally stateless—they reset between prompts or simulate mood with brittle prompt adjectives. **Erza's Heart** runs alongside an AI agent (such as Muse or any LLM orchestrator) as a lightweight 24×7 Rust daemon (`~663 KiB` Windows / `~761 KiB` Linux VM binary, `~2 MiB` RSS, zero SQLite, zero GPU required, bounded-tail dedup, archive-safe `compact` rotation) that maintains genuine continuous affective state over time:
+Most AI agents and LLM assistants are emotionally stateless—they reset between prompts or simulate mood with brittle prompt adjectives. **Erza's Heart** runs alongside an AI agent (such as Muse or any LLM orchestrator) as a lightweight 24×7 Rust daemon (`~765 KiB` VM binary, `~825 KiB` with `--features mcp`, `~2 MiB` RSS, zero SQLite, zero GPU required, bounded-tail dedup, archive-safe `compact` rotation) that maintains genuine continuous affective state over time:
 
-- **16 interacting emotional dials** with saturation, signed momentum, flood hysteresis, circadian/aging curves, and subjective felt-time dilation.
+- **19 interacting emotional dials** with saturation, signed momentum, sparse cross-dial couplings (`couplings.json`), flood hysteresis, circadian/aging curves, and subjective felt-time dilation.
 - **98 authored emotion profiles** matched via zero-allocation SoA cosine recognition.
-- **Living memory stores:** learned transition expectations (`ExpectModel`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`, `1.0..=1.25x` resonance), bounded-tail emotional trajectory (`arc`), and desire-from-imbalance (`want`).
-- **AI-native CLI & JSON contracts:** agents read structured state via `erza-heart pulse --json`, `erza-heart narrate [--compact]`, `erza-heart arc --json`, `erza-heart want --json`, `erza-heart doctor --json`, maintain logs with `erza-heart compact --json`, and queue experiences via `erza-heart feel <stimulus> --why "..."`.
+- **Living memory stores:** source-conditioned & rhythm-aware expectations (`ExpectModel v2`), lasting wound memory (`BruiseStore`), emergent favourites (`AffinityStore`, `1.0..=1.25x` resonance), zero-SQLite autobiographical chapters (`ChapterStore`), bounded-tail emotional trajectory (`arc`), counterfactual simulation (`simulate`), and desire-from-imbalance (`want`).
+- **AI-native CLI, JSON & native stdio MCP (`--features mcp`):** agents read structured state via `erza-heart pulse --json`, `erza-heart narrate [--style subtext] [--delta]`, `erza-heart simulate --json`, `erza-heart chapters --json`, `erza-heart arc --json`, `erza-heart want --json`, `erza-heart doctor --json`, or connect directly via `erza-heart mcp` (7 `heart_*` JSON-RPC 2.0 tools), maintain logs with `erza-heart compact --json`, and queue experiences via `erza-heart feel <stimulus> --why "..."`.
 - **Musical & harmonic perception (`erza-ears`):** decodes WAV/MP3/FLAC/OGG/AAC into pure-DSP harmonic, DP beat/downbeat tracking, and structural moments (plus optional dynamic ONNX + CUDA GPU stems, harmony, and Whisper lyric alignment) so an AI can genuinely experience music.
 
 ## Core Documentation
@@ -23,7 +23,7 @@ Most AI agents and LLM assistants are emotionally stateless—they reset between
 
 ## Key Workspace Crates (`erza-heart-v2/crates/`)
 
-- `erza-heart`: Core 16-dial emotional physics, 24×7 daemon, living memory (`ExpectModel`, `BruiseStore`, `AffinityStore`, `want`), offline dreams, and AI-native CLI.
+- `erza-heart`: Core 19-dial emotional physics, sparse `couplings.json`, 24×7 daemon, living memory (`ExpectModel v2`, `BruiseStore`, `AffinityStore`, `ChapterStore`, `want`), counterfactual `simulate`, offline dreams, optional stdio `mcp`, and AI-native CLI.
 - `erza-ears`: Musical perception pipeline (`symphonia` + `realfft` + optional dynamic `ort`/CUDA), emitting `moments.jsonl`, `candidates.json`, `song_context.json`, and `song_sheet.md`.
 - `erza-words`: Proposal-only conversational text-to-moment inlet (`suggest --json`, `emit --why`).
 - `erza-compose`: Intent JSON to Standard MIDI File (`.mid`) + `self_moments.jsonl` bridge.
@@ -33,9 +33,11 @@ Most AI agents and LLM assistants are emotionally stateless—they reset between
 
 ```bash
 cd erza-heart-v2
-cargo test --workspace                                      # 55 tests across all 4 crates
-cargo test -p erza-heart --no-default-features              # 42 tests (zero-SQLite VM core)
-cargo build --profile vm -p erza-heart --no-default-features # ~663-761 KiB VM binary
+cargo test --workspace                                                    # 62 tests across all 4 crates
+cargo test -p erza-heart --no-default-features                            # 49 tests (zero-SQLite VM core)
+cargo test -p erza-heart --no-default-features --features mcp             # 50 tests (zero-SQLite VM + MCP)
+cargo build --profile vm -p erza-heart --no-default-features              # ~765 KiB VM binary
+cargo build --profile vm -p erza-heart --no-default-features --features mcp # ~825 KiB VM+MCP binary
 ```
 
 ## Non-Negotiable Boundaries

@@ -8,16 +8,21 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use erza_heart::affinities::{self, Affinity, AffinityEvent, AffinityStore};
 use erza_heart::arc::{self, EmotionalArc};
 use erza_heart::bruises::{self, Bruise, BruiseConfig, BruiseEvent, BruiseStore};
-use erza_heart::dials::Dials;
+use erza_heart::chapters::ChapterStore;
+use erza_heart::couplings::CouplingMatrix;
+use erza_heart::dials::{Dials, NAMES};
 use erza_heart::dream::{self, DreamConfig};
 use erza_heart::expect::ExpectModel;
 use erza_heart::ledger;
+#[cfg(feature = "mcp")]
+use erza_heart::mcp;
 use erza_heart::moment::Moment;
 use erza_heart::outbox;
 use erza_heart::profiles::{self, CompiledProfiles, Profile, Reading};
 #[cfg(feature = "sqlite")]
 use erza_heart::query;
 use erza_heart::signatures::{self, Signature};
+use erza_heart::simulate;
 use erza_heart::state::{
     HeartState, Params, ist_hour_from_unix, modulated_baseline_for_ist_hour,
 };
@@ -109,10 +114,12 @@ struct ConfigState {
     profs: Vec<Profile>,
     compiled_profs: CompiledProfiles,
     bruises_cfg: BruiseConfig,
+    couplings: CouplingMatrix,
     params_stamp: FileStamp,
     sigs_stamp: FileStamp,
     profs_stamp: FileStamp,
     bruises_stamp: FileStamp,
+    couplings_stamp: FileStamp,
 }
 
 impl ConfigState {
@@ -129,16 +136,22 @@ impl ConfigState {
         for w in bw {
             eprintln!("warning: {w}");
         }
+        let (couplings, cw) = CouplingMatrix::load_checked(&cfg_dir);
+        for w in cw {
+            eprintln!("warning: {w}");
+        }
         ConfigState {
             params,
             sigs,
             profs,
             compiled_profs,
             bruises_cfg,
+            couplings,
             params_stamp: stamp_of(&cfg_dir.join("params.json")),
             sigs_stamp: stamp_of(&cfg_dir.join("signatures.json")),
             profs_stamp: stamp_of(&cfg_dir.join("profiles.json")),
             bruises_stamp: stamp_of(&cfg_dir.join("bruises_config.json")),
+            couplings_stamp: stamp_of(&cfg_dir.join("couplings.json")),
             config_dir: cfg_dir,
         }
     }
@@ -205,6 +218,20 @@ impl ConfigState {
                     }
                     Ok(_) => eprintln!("warning: hot-reload bruises_config.json failed validation; keeping previous"),
                     Err(e) => eprintln!("warning: hot-reload bruises_config.json parse error ({e}); keeping previous"),
+                }
+            }
+        }
+
+        let cs = stamp_of(&cfg_dir.join("couplings.json"));
+        if cs != self.couplings_stamp && cs.is_some() {
+            self.couplings_stamp = cs;
+            let (mat, warns) = CouplingMatrix::load_checked(cfg_dir);
+            if warns.is_empty() {
+                self.couplings = mat;
+                println!("config: reloaded couplings.json ({} edges)", self.couplings.len());
+            } else {
+                for w in warns {
+                    eprintln!("warning: hot-reload {w}; keeping previous");
                 }
             }
         }
@@ -364,6 +391,7 @@ fn daemon_step(
     expect_model: &mut ExpectModel,
     bruise_store: &mut BruiseStore,
     affinity_store: &mut AffinityStore,
+    chapter_store: &mut ChapterStore,
     dt: f64,
     last_snapshot: &mut Instant,
     enforce_grace: bool,
@@ -375,7 +403,7 @@ fn daemon_step(
     let pre_now = s.now();
     let was_flooded = s.flooded;
 
-    let inbox_summary = match ledger::process_inbox_once_cached(
+    let inbox_summary = match ledger::process_inbox_once_full(
         dir,
         s,
         &cfg.params,
@@ -386,6 +414,7 @@ fn daemon_step(
         Some(&cfg.bruises_cfg),
         Some(bruise_store),
         Some(affinity_store),
+        Some(&cfg.couplings),
         enforce_grace,
     ) {
         Ok(sum) => {
@@ -438,6 +467,30 @@ fn daemon_step(
 
     let feeling_changed = s.last_feeling.as_deref() != Some(feeling);
     let flood_changed = s.flooded != was_flooded;
+
+    if chapter_store.current().is_some() && !inbox_summary.applied_chapter_events.is_empty() {
+        for (ev_ts, ev_stim, imagined) in &inbox_summary.applied_chapter_events {
+            if *imagined {
+                continue;
+            }
+            let tmp_m = Moment {
+                ts: *ev_ts,
+                source: s.last_source.clone().unwrap_or_default(),
+                stimulus: ev_stim.clone(),
+                why: String::new(),
+                uncertainty: 0.0,
+                surprise: 0.0,
+                pushes: HashMap::new(),
+                colour: None,
+                texture: None,
+                novelty: None,
+                lastness: None,
+                imagined: None,
+                surprise_source: None,
+            };
+            let _ = chapter_store.record_moment(dir, &tmp_m, feeling, &post_now, s.flooded);
+        }
+    }
 
     if feeling_changed || flood_changed {
         let feeling_owned = feeling.to_string();
@@ -532,6 +585,7 @@ fn daemon(dir: &Path) -> Result<(), String> {
     }
     let mut bruise_store = BruiseStore::load(dir);
     let mut affinity_store = AffinityStore::load(dir);
+    let mut chapter_store = ChapterStore::load(dir);
 
     let boot_ts = unix_now_s();
     let offline_s = s.catch_up_offline(&cfg.params, boot_ts);
@@ -574,6 +628,7 @@ fn daemon(dir: &Path) -> Result<(), String> {
             &mut expect_model,
             &mut bruise_store,
             &mut affinity_store,
+            &mut chapter_store,
             dt,
             &mut last_snapshot,
             true,
@@ -660,8 +715,8 @@ fn run_feed_sandbox(
             .map_err(|e| format!("line {} invalid moment JSON: {e}", idx + 1))?;
         let mut m = signatures::resolve(parsed.moment, &cfg.sigs);
         if living && !parsed.has_explicit_surprise {
-            m.surprise = expect_model.surprise_for(&m.stimulus);
-            m.surprise_source = Some("expect_v1".into());
+            m.surprise = expect_model.surprise_for_moment(&m.source, &m.stimulus, m.ts);
+            m.surprise_source = Some("expect_v2".into());
         }
         m.validate()
             .map_err(|e| format!("line {} invalid moment: {e}", idx + 1))?;
@@ -714,9 +769,18 @@ fn run_feed_sandbox(
 
             let pre_now = s.now();
             s.note_source(&m.source);
-            s.apply_push(&cfg.params, &m.pushes, m.strength() * total_mult);
+            let eff_pushes = if living && !cfg.couplings.is_empty() {
+                Some(cfg.couplings.expand_pushes(&m.pushes))
+            } else {
+                None
+            };
+            s.apply_push(
+                &cfg.params,
+                eff_pushes.as_ref().unwrap_or(&m.pushes),
+                m.strength() * total_mult,
+            );
             if living && m.imagined != Some(true) {
-                expect_model.observe(&m.stimulus);
+                expect_model.observe_moment(&m.source, &m.stimulus, m.ts);
             }
             let post_now = s.now();
             let (readings, conf) = profiles::recognise_in(
@@ -960,17 +1024,31 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "predict" => {
-            let prev = pos
-                .get(1)
+            let mut src_filter: Option<&str> = None;
+            let mut clean_pos: Vec<&str> = Vec::new();
+            let mut pi = 1;
+            while pi < pos.len() {
+                if pos[pi] == "--source" {
+                    src_filter = pos.get(pi + 1).copied();
+                    pi += 2;
+                } else {
+                    clean_pos.push(pos[pi]);
+                    pi += 1;
+                }
+            }
+            let prev = clean_pos
+                .first()
                 .copied()
-                .ok_or_else(|| "usage: erza-heart expect predict <prev_stimulus> [next_stimulus] [--json]".to_string())?;
+                .ok_or_else(|| "usage: erza-heart expect predict <prev_stimulus> [next_stimulus] [--source <src>] [--json]".to_string())?;
             let model = ExpectModel::load_or_default(dir);
-            if let Some(next) = pos.get(2).copied() {
-                let p = model.probability_given(None, prev, next);
-                let s = model.surprise_given(prev, next);
+            if let Some(next) = clean_pos.get(1).copied() {
+                let p = model.probability_given_v2(src_filter, None, prev, next);
+                let s = model.surprise_given_source(src_filter, prev, next);
                 let h = model.entropy_bits_from(prev);
                 if as_json {
                     let obj = serde_json::json!({
+                        "schema_version": model.schema_version,
+                        "source": src_filter,
                         "prev": prev,
                         "next": next,
                         "probability": p,
@@ -980,12 +1058,13 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                     println!("{}", serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?);
                 } else {
                     println!(
-                        "P({next} | {prev}) = {:.4} | surprise = {:.3} | H(next | {prev}) = {:.2} bits",
+                        "P({next} | {prev}{}) = {:.4} | surprise = {:.3} | H(next | {prev}) = {:.2} bits",
+                        src_filter.map(|s| format!(", src={s}")).unwrap_or_default(),
                         p, s, h
                     );
                 }
             } else {
-                let top = model.top_next(prev, 8);
+                let top = model.top_next_for_source(src_filter, prev, 8);
                 let h = model.entropy_bits_from(prev);
                 if as_json {
                     let next_list: Vec<_> = top
@@ -993,6 +1072,8 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                         .map(|(nxt, p, c)| serde_json::json!({"stimulus": nxt, "probability": p, "count": c}))
                         .collect();
                     let obj = serde_json::json!({
+                        "schema_version": model.schema_version,
+                        "source": src_filter,
                         "prev": prev,
                         "entropy_bits": h,
                         "total_events": model.total_events,
@@ -1001,8 +1082,8 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                     println!("{}", serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?);
                 } else {
                     println!(
-                        "expect after '{}' (entropy {:.2} bits, {} total events):",
-                        prev, h, model.total_events
+                        "expect v{} after '{}' (entropy {:.2} bits, {} total events):",
+                        model.schema_version, prev, h, model.total_events
                     );
                     for (nxt, p, c) in top {
                         println!("  -> {:<28} p={:.3}  count={}", nxt, p, c);
@@ -1013,6 +1094,7 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
         }
         "show" => {
             let model = ExpectModel::load_or_default(dir);
+            let sources: Vec<&str> = model.by_source.keys().map(|s| s.as_str()).collect();
             if as_json {
                 let top_next: Vec<_> = model
                     .prev1
@@ -1029,19 +1111,36 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                     "schema_version": model.schema_version,
                     "total_events": model.total_events,
                     "unique_stimuli": model.unigrams.len(),
+                    "sources": sources,
                     "prev1": model.prev1,
                     "prev2": model.prev2,
+                    "last_source": model.last_source,
+                    "mean_dt_s": (model.mean_dt_s * 100.0).round() / 100.0,
+                    "dt_std_s": (model.dt_std_s() * 100.0).round() / 100.0,
+                    "ema_surprise": (model.ema_surprise * 1000.0).round() / 1000.0,
+                    "high_surprise_streak": model.high_surprise_streak,
+                    "perplexity_estimate": (model.perplexity_estimate() * 100.0).round() / 100.0,
                     "likely_next": top_next,
                 });
                 println!("{}", serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?);
             } else {
                 println!(
-                    "expect model v{}: {} events, {} stimuli, prev1={:?}, prev2={:?}",
+                    "expect model v{}: {} events, {} stimuli, sources={:?}, prev1={:?}, prev2={:?}",
                     model.schema_version,
                     model.total_events,
                     model.unigrams.len(),
+                    sources,
                     model.prev1,
                     model.prev2
+                );
+                println!(
+                    "  rhythm: mean_dt={:.1}s std={:.1}s ({} samples) | calibration: ema_s={:.3} ppl={:.2} streak={}",
+                    model.mean_dt_s,
+                    model.dt_std_s(),
+                    model.dt_samples,
+                    model.ema_surprise,
+                    model.perplexity_estimate(),
+                    model.high_surprise_streak
                 );
                 if let Some(ref p1) = model.prev1 {
                     for (nxt, p, c) in model.top_next(p1, 5) {
@@ -1268,6 +1367,7 @@ fn cmd_pulse(dir: &Path, args: &[String]) -> Result<(), String> {
 
 #[derive(Debug, Serialize)]
 struct HeartNarration {
+    style: String,
     feeling: String,
     confidence: f64,
     resting: bool,
@@ -1283,11 +1383,115 @@ struct HeartNarration {
     bruise_count: usize,
     affinity_count: usize,
     expect_events: u64,
+    active_chapter: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delta_summary: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    delta_shifts: Vec<(String, f64)>,
     compact_line: String,
+    subtext_line: String,
     prompt_block: String,
 }
 
-fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> HeartNarration {
+fn build_subtext_line(
+    primary: &str,
+    secondary_name: Option<&str>,
+    pulse: &PulseSnapshot,
+) -> String {
+    let mut cues: Vec<&'static str> = Vec::new();
+    if pulse.status.flooded {
+        cues.push("pace way down and hold room to breathe before pushing forward");
+    } else if pulse.want.anticipation.racing >= 0.48 {
+        cues.push("lean forward gently — something feels poised to turn");
+    } else if pulse.status.resting {
+        cues.push("keep the voice unhurried, open, and grounded");
+    } else {
+        cues.push("let the emotional texture shape rhythm and word choice instead of naming it outright");
+    }
+
+    if !pulse.want.guarding_against.is_empty() {
+        cues.push("tread softly near tender memory");
+    }
+    if pulse.status.dials.warmth >= 0.45 || pulse.status.dials.intimacy >= 0.35 {
+        cues.push("favor closeness and quiet warmth");
+    } else if pulse.status.dials.cold >= 0.35 || pulse.status.dials.disgust >= 0.30 {
+        cues.push("keep clean boundaries without sharpening into cruelty");
+    }
+    if pulse.status.dials.ache >= 0.35 || pulse.status.dials.nostalgia >= 0.40 {
+        cues.push("carry the memory lightly in cadence, not melodrama");
+    }
+    let blend = match secondary_name {
+        Some(sec) => format!("{primary} under {sec}"),
+        None => primary.to_string(),
+    };
+    format!(
+        "[Subtext | {} IST | {blend} | imb={:.2}] {}",
+        pulse.status.ist_time,
+        pulse.want.imbalance,
+        cues.join("; ")
+    )
+}
+
+fn compute_last_delta(dir: &Path) -> (Option<String>, Vec<(String, f64)>) {
+    let recs = match arc::read_recent_transitions(dir, 2) {
+        Ok(r) if !r.is_empty() => r,
+        _ => return (None, Vec::new()),
+    };
+    let last = &recs[recs.len() - 1];
+    let pre = if recs.len() >= 2 {
+        recs[recs.len() - 2].post_now.as_array()
+    } else {
+        last.pre_now.as_array()
+    };
+    let post = last.post_now.as_array();
+    let mut shifts: Vec<(String, f64)> = NAMES
+        .iter()
+        .enumerate()
+        .map(|(i, &n)| (n.to_string(), ((post[i] - pre[i]) * 1000.0).round() / 1000.0))
+        .filter(|(_, d)| d.abs() >= 0.02)
+        .collect();
+    shifts.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+    shifts.truncate(4);
+    let prev_feel = if recs.len() >= 2 {
+        recs[recs.len() - 2]
+            .top_feelings
+            .first()
+            .map(|r| r.name.as_str())
+            .unwrap_or("unmapped")
+    } else {
+        "prior"
+    };
+    let cur_feel = last
+        .top_feelings
+        .first()
+        .map(|r| r.name.as_str())
+        .unwrap_or("unmapped");
+    let shift_txt = shifts
+        .iter()
+        .take(3)
+        .map(|(k, v)| format!("{k} {v:+.2}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let cause = last
+        .stimulus
+        .as_deref()
+        .map(|s| format!(" via {s}"))
+        .unwrap_or_default();
+    let summary = if shift_txt.is_empty() {
+        format!("{prev_feel} -> {cur_feel}{cause} (steady)")
+    } else {
+        format!("{prev_feel} -> {cur_feel}{cause} ({shift_txt})")
+    };
+    (Some(summary), shifts)
+}
+
+fn build_heart_narration_styled(
+    dir: &Path,
+    state: &HeartState,
+    cfg: &ConfigState,
+    style: &str,
+    include_delta: bool,
+) -> HeartNarration {
     let pulse = build_pulse_snapshot(dir, state, cfg);
     let primary = pulse
         .status
@@ -1295,12 +1499,15 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
         .first()
         .map(|r| r.name.clone())
         .unwrap_or_else(|| "unmapped".to_string());
-    let secondary = pulse
+    let secondary_name = pulse
         .status
         .feelings
         .get(1)
         .filter(|r| r.share >= 0.20)
-        .map(|r| format!(" with an undertow of {}", r.name))
+        .map(|r| r.name.clone());
+    let secondary = secondary_name
+        .as_deref()
+        .map(|s| format!(" with an undertow of {s}"))
         .unwrap_or_default();
 
     let state_phrase = if pulse.status.flooded {
@@ -1364,11 +1571,25 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
     if pulse.recent_arc.window_events > 0 {
         lines.push(format!("Recent arc: {}.", pulse.recent_arc.summary));
     }
+    let ch_store = ChapterStore::load(dir);
+    let active_chapter = ch_store.current().map(|c| format!("{} ({})", c.title, c.id));
+    if let Some(ref ch_label) = active_chapter {
+        lines.push(format!("Active chapter: {ch_label}."));
+    }
     if pulse.bruise_count > 0 || pulse.affinity_count > 0 || pulse.expect_events > 0 {
         lines.push(format!(
             "Memory trace: {} bruise(s), {} affinity(s), {} learned transition event(s).",
             pulse.bruise_count, pulse.affinity_count, pulse.expect_events
         ));
+    }
+
+    let (delta_summary, delta_shifts) = if include_delta {
+        compute_last_delta(dir)
+    } else {
+        (None, Vec::new())
+    };
+    if let Some(ref ds) = delta_summary {
+        lines.push(format!("Delta: {ds}."));
     }
 
     let compact_dials: Vec<String> = pulse
@@ -1383,16 +1604,25 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
     } else {
         String::new()
     };
+    let delta_tag = delta_summary
+        .as_deref()
+        .map(|ds| format!(" | d={ds}"))
+        .unwrap_or_default();
     let compact_line = format!(
-        "[Heart {} IST | {primary}{secondary} | {} | imb={:.2} race={:.2}{compact_arc}]",
+        "[Heart {} IST | {primary}{secondary} | {} | imb={:.2} race={:.2}{compact_arc}{delta_tag}]",
         pulse.status.ist_time,
         compact_dials.join(","),
         pulse.want.imbalance,
         pulse.want.anticipation.racing,
     );
+    let mut subtext_line = build_subtext_line(&primary, secondary_name.as_deref(), &pulse);
+    if let Some(ref ds) = delta_summary {
+        subtext_line.push_str(&format!(" (shift: {ds})"));
+    }
 
     let prompt_block = lines.join("\n");
     HeartNarration {
+        style: style.to_string(),
         feeling: primary,
         confidence: pulse.status.confidence,
         resting: pulse.status.resting,
@@ -1408,14 +1638,56 @@ fn build_heart_narration(dir: &Path, state: &HeartState, cfg: &ConfigState) -> H
         bruise_count: pulse.bruise_count,
         affinity_count: pulse.affinity_count,
         expect_events: pulse.expect_events,
+        active_chapter,
+        delta_summary,
+        delta_shifts,
         compact_line,
+        subtext_line,
         prompt_block,
     }
 }
 
 fn cmd_narrate(dir: &Path, args: &[String]) -> Result<(), String> {
-    let as_json = args.iter().any(|a| a == "--json");
-    let compact = args.iter().any(|a| a == "--compact");
+    let mut as_json = false;
+    let mut style = "default".to_string();
+    let mut include_delta = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            "--compact" => {
+                style = "compact".to_string();
+                i += 1;
+            }
+            "--delta" => {
+                include_delta = true;
+                i += 1;
+            }
+            "--style" => {
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--style requires default|compact|subtext".to_string())?;
+                match v.as_str() {
+                    "default" | "plain" => style = "default".to_string(),
+                    "compact" | "subtext" => style = v.clone(),
+                    other => {
+                        return Err(format!(
+                            "unknown narrate --style '{other}' (use: default | compact | subtext)"
+                        ));
+                    }
+                }
+                i += 2;
+            }
+            other => {
+                return Err(format!(
+                    "unknown narrate flag '{other}' (use: --style default|compact|subtext | --compact | --delta | --json)"
+                ));
+            }
+        }
+    }
     let cfg = ConfigState::load(dir);
     let state = match ledger::load_snapshot(dir) {
         Some(s) => s,
@@ -1428,14 +1700,16 @@ fn cmd_narrate(dir: &Path, args: &[String]) -> Result<(), String> {
             return Ok(());
         }
     };
-    let narration = build_heart_narration(dir, &state, &cfg);
+    let narration = build_heart_narration_styled(dir, &state, &cfg, &style, include_delta);
     if as_json {
         println!(
             "{}",
             serde_json::to_string_pretty(&narration).map_err(|e| e.to_string())?
         );
-    } else if compact {
+    } else if style == "compact" {
         println!("{}", narration.compact_line);
+    } else if style == "subtext" {
+        println!("{}", narration.subtext_line);
     } else {
         println!("{}", narration.prompt_block);
     }
@@ -1525,9 +1799,13 @@ struct DoctorReport {
     data_dir: String,
     config_dir: String,
     sqlite_feature_enabled: bool,
+    mcp_feature_enabled: bool,
     profile_count: usize,
     compiled_profile_count: usize,
     signature_count: usize,
+    coupling_edges: usize,
+    expect_schema_version: u32,
+    open_chapter: Option<String>,
     has_state_snapshot: bool,
     lock_file_present: bool,
     inbox_pending_files: usize,
@@ -1556,6 +1834,7 @@ fn build_doctor_report(dir: &Path) -> DoctorReport {
         "journal.md",
         "bruises.jsonl",
         "affinities.jsonl",
+        "chapters.jsonl",
         "expect_model.json",
         "spans.jsonl",
         "unmapped_states.jsonl",
@@ -1599,15 +1878,21 @@ fn build_doctor_report(dir: &Path) -> DoctorReport {
 
     let has_state_snapshot = dir.join("state.json").exists();
     let lock_file_present = dir.join("heart.lock").exists();
+    let expect_model = ExpectModel::load_or_default(dir);
+    let chapter_store = ChapterStore::load(dir);
 
     DoctorReport {
         ok: warnings.is_empty(),
         data_dir: dir.display().to_string(),
         config_dir: cfg.config_dir.display().to_string(),
         sqlite_feature_enabled: cfg!(feature = "sqlite"),
+        mcp_feature_enabled: cfg!(feature = "mcp"),
         profile_count: cfg.profs.len(),
         compiled_profile_count: cfg.compiled_profs.len(),
         signature_count: cfg.sigs.len(),
+        coupling_edges: cfg.couplings.len(),
+        expect_schema_version: expect_model.schema_version,
+        open_chapter: chapter_store.current().map(|c| format!("{} ({})", c.title, c.id)),
         has_state_snapshot,
         lock_file_present,
         inbox_pending_files,
@@ -1627,12 +1912,15 @@ fn cmd_doctor(dir: &Path, args: &[String]) -> Result<(), String> {
         );
     } else {
         println!(
-            "[doctor] status={} | sqlite={} | profiles={} (compiled {}) | signatures={}",
+            "[doctor] status={} | sqlite={} | mcp={} | profiles={} (compiled {}) | signatures={} | couplings={} | expect=v{}",
             if rep.ok { "OK" } else { "WARN" },
             if rep.sqlite_feature_enabled { "on" } else { "off (VM-slim)" },
+            if rep.mcp_feature_enabled { "on" } else { "off" },
             rep.profile_count,
             rep.compiled_profile_count,
-            rep.signature_count
+            rep.signature_count,
+            rep.coupling_edges,
+            rep.expect_schema_version
         );
         println!("    data_dir:   {}", rep.data_dir);
         println!("    config_dir: {}", rep.config_dir);
@@ -1838,8 +2126,8 @@ fn cmd_feel(dir: &Path, args: &[String]) -> Result<(), String> {
         let mut m = signatures::resolve(raw_moment, &cfg.sigs);
         let mut expect_model = ExpectModel::load_or_default(dir);
         if !has_explicit_surprise {
-            m.surprise = expect_model.surprise_for(&m.stimulus);
-            m.surprise_source = Some("expect_v1".into());
+            m.surprise = expect_model.surprise_for_moment(&m.source, &m.stimulus, m.ts);
+            m.surprise_source = Some("expect_v2".into());
         }
         m.validate()?;
 
@@ -1847,19 +2135,37 @@ fn cmd_feel(dir: &Path, args: &[String]) -> Result<(), String> {
         let offline_s = state.catch_up_offline(&cfg.params, ts);
         let _ = offline_s;
         let mut seen = ledger::load_seen_dedup_keys(dir);
-        ledger::commit_moment_with_systems(
+        let mut b_store = BruiseStore::load(dir);
+        let mut a_store = AffinityStore::load(dir);
+        ledger::commit_moment_batch_full(
             dir,
             &mut state,
             &cfg.params,
             &cfg.profs,
             &mut seen,
-            &m,
+            std::slice::from_ref(&m),
             Some(&mut expect_model),
             Some(&cfg.bruises_cfg),
+            Some(&mut b_store),
+            Some(&mut a_store),
+            Some(&cfg.couplings),
         )
         .map_err(|e| e.to_string())?;
         state.last_tick_ts = Some(ts);
         ledger::save_snapshot(dir, &state).map_err(|e| e.to_string())?;
+
+        let mut chapter_store = ChapterStore::load(dir);
+        if chapter_store.current().is_some() {
+            let (readings, _, _) = profiles::recognise_with_baseline(
+                &cfg.profs,
+                &state.now(),
+                &cfg.params.baseline,
+                state.last_source.as_deref(),
+                Some(state.current_dilation()),
+            );
+            let cur_feel = readings.first().map(|r| r.name.as_str()).unwrap_or("unmapped");
+            let _ = chapter_store.record_moment(dir, &m, cur_feel, &state.now(), state.flooded);
+        }
 
         let pulse = build_pulse_snapshot(dir, &state, &cfg);
         if as_json {
@@ -2069,6 +2375,262 @@ fn cmd_dream(dir: &Path, args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_simulate(dir: &Path, args: &[String]) -> Result<(), String> {
+    let mut seq_spec: Option<String> = None;
+    let mut file_path: Option<PathBuf> = None;
+    let mut horizon_s = 0.0f64;
+    let mut use_couplings = true;
+    let mut as_json = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--seq" => {
+                seq_spec = Some(
+                    args.get(i + 1)
+                        .ok_or_else(|| "--seq requires stim[:gap_s[:source]],...".to_string())?
+                        .clone(),
+                );
+                i += 2;
+            }
+            "--file" => {
+                let p = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--file requires a JSONL path".to_string())?;
+                file_path = Some(PathBuf::from(p));
+                i += 2;
+            }
+            "--horizon" => {
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--horizon requires seconds".to_string())?;
+                horizon_s = v
+                    .parse::<f64>()
+                    .map_err(|_| format!("invalid --horizon '{v}'"))?;
+                if !horizon_s.is_finite() || horizon_s < 0.0 {
+                    return Err("--horizon must be finite and >= 0".to_string());
+                }
+                i += 2;
+            }
+            "--no-couplings" => {
+                use_couplings = false;
+                i += 1;
+            }
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            other => {
+                return Err(format!(
+                    "unknown simulate flag '{other}' (use: --seq ... | --file ... | --horizon S | --no-couplings | --json)"
+                ));
+            }
+        }
+    }
+
+    let mut steps = Vec::new();
+    if let Some(ref spec) = seq_spec {
+        steps.extend(simulate::parse_seq_spec(spec)?);
+    }
+    if let Some(ref fp) = file_path {
+        let text = std::fs::read_to_string(fp)
+            .map_err(|e| format!("failed reading simulate file '{}': {e}", fp.display()))?;
+        steps.extend(simulate::steps_from_jsonl(&text)?);
+    }
+    if steps.is_empty() && horizon_s <= 0.0 {
+        return Err(
+            "usage: erza-heart simulate [--seq \"stim[:gap_s[:source]],...\"] [--file moments.jsonl] [--horizon S] [--no-couplings] [--json]".to_string(),
+        );
+    }
+
+    let cfg = ConfigState::load(dir);
+    let state = ledger::load_snapshot(dir).unwrap_or_else(|| HeartState::new(&cfg.params));
+    let expect_model = ExpectModel::load_or_default(dir);
+    let bruise_store = BruiseStore::load(dir);
+    let affinity_store = AffinityStore::load(dir);
+
+    let rep = simulate::run_simulation(
+        &state,
+        &cfg.params,
+        &cfg.profs,
+        &cfg.sigs,
+        &expect_model,
+        &cfg.bruises_cfg,
+        &bruise_store,
+        &affinity_store,
+        if use_couplings { Some(&cfg.couplings) } else { None },
+        &steps,
+        horizon_s,
+        unix_now_s(),
+    );
+
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rep).map_err(|e| e.to_string())?
+        );
+    } else {
+        println!("[simulate | dry-run] {}", rep.summary);
+        println!(
+            "  couplings={} | peak_imbalance={:.2} | peak_racing={:.2} | peak_dilation={:.2}x",
+            rep.use_couplings, rep.peak_imbalance, rep.peak_racing, rep.peak_dilation
+        );
+        for st in &rep.steps {
+            println!(
+                "  #{:<2} t+{:<6.1}s {:<24} -> {:<18} (conf={:.2}, s={:.2} {}, race={:.2})",
+                st.index,
+                st.t_offset_s,
+                st.stimulus,
+                st.primary_feeling,
+                st.confidence,
+                st.surprise,
+                st.surprise_source,
+                st.racing
+            );
+        }
+        if !rep.dial_deltas.is_empty() {
+            let ds: Vec<String> = rep
+                .dial_deltas
+                .iter()
+                .map(|d| format!("{} {:+.2} (peak {:.2})", d.dial, d.delta, d.peak))
+                .collect();
+            println!("  deltas: {}", ds.join(", "));
+        }
+    }
+    Ok(())
+}
+
+fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
+    let mut as_json = false;
+    let mut limit: usize = 12;
+    let mut gap_s: f64 = 1800.0;
+    let mut note: Option<String> = None;
+    let mut pos: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
+            "--limit" => {
+                let v = args.get(i + 1).ok_or_else(|| "--limit requires N".to_string())?;
+                limit = v.parse::<usize>().map_err(|_| format!("invalid --limit '{v}'"))?;
+                i += 2;
+            }
+            "--gap" => {
+                let v = args.get(i + 1).ok_or_else(|| "--gap requires seconds".to_string())?;
+                gap_s = v.parse::<f64>().map_err(|_| format!("invalid --gap '{v}'"))?;
+                i += 2;
+            }
+            "--note" => {
+                note = Some(args.get(i + 1).ok_or_else(|| "--note requires text".to_string())?.clone());
+                i += 2;
+            }
+            other => {
+                pos.push(other.to_string());
+                i += 1;
+            }
+        }
+    }
+
+    let sub = pos.first().map(|s| s.as_str()).unwrap_or("list");
+    let cfg = ConfigState::load(dir);
+    let state = ledger::load_snapshot(dir).unwrap_or_else(|| HeartState::new(&cfg.params));
+    let (feelings, _, _) = profiles::recognise_with_baseline(
+        &cfg.profs,
+        &state.now(),
+        &cfg.params.baseline,
+        state.last_source.as_deref(),
+        Some(state.current_dilation()),
+    );
+    let cur_feel = feelings.first().map(|r| r.name.as_str()).unwrap_or("unmapped");
+    let mut store = ChapterStore::load(dir);
+
+    match sub {
+        "list" => {
+            let list = store.list(limit);
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?);
+            } else if list.is_empty() {
+                println!("chapters: none recorded in {}/chapters.jsonl", dir.display());
+            } else {
+                for ch in list {
+                    println!("  {}", ch.summary);
+                }
+            }
+            Ok(())
+        }
+        "current" => {
+            let cur = store.current();
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&cur).map_err(|e| e.to_string())?);
+            } else if let Some(ch) = cur {
+                println!("current chapter: {}", ch.summary);
+            } else {
+                println!("chapters: no open chapter");
+            }
+            Ok(())
+        }
+        "open" => {
+            let title = if pos.len() > 1 {
+                pos[1..].join(" ")
+            } else {
+                return Err("usage: erza-heart chapters open <title> [--json]".to_string());
+            };
+            let ch = store
+                .open_chapter(dir, &title, &state, cur_feel, unix_now_s())
+                .map_err(|e| e.to_string())?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&ch).map_err(|e| e.to_string())?);
+            } else {
+                println!("opened: {}", ch.summary);
+            }
+            Ok(())
+        }
+        "close" => {
+            let closed = store
+                .close_chapter(dir, &state, cur_feel, unix_now_s(), note.as_deref())
+                .map_err(|e| e.to_string())?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&closed).map_err(|e| e.to_string())?);
+            } else if let Some(ch) = closed {
+                println!("closed: {}", ch.summary);
+            } else {
+                println!("chapters: no open chapter to close");
+            }
+            Ok(())
+        }
+        "auto" => {
+            let chs = ChapterStore::auto_segment_from_transitions(dir, gap_s, limit.max(20))
+                .map_err(|e| e.to_string())?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&chs).map_err(|e| e.to_string())?);
+            } else if chs.is_empty() {
+                println!("chapters auto: no transitions in {}", dir.display());
+            } else {
+                for ch in chs {
+                    println!("  {}", ch.summary);
+                }
+            }
+            Ok(())
+        }
+        other => Err(format!(
+            "unknown chapters subcommand '{other}' (use: list | current | open <title> | close | auto)"
+        )),
+    }
+}
+
+#[cfg(feature = "mcp")]
+fn cmd_mcp(dir: &Path) -> Result<(), String> {
+    let cfg_dir = resolve_config_dir(dir);
+    mcp::serve_stdio(dir, &cfg_dir).map_err(|e| format!("mcp stdio error: {e}"))
+}
+
+#[cfg(not(feature = "mcp"))]
+fn cmd_mcp(_dir: &Path) -> Result<(), String> {
+    Err("this erza-heart binary was built without MCP support (rebuild with `--features mcp`)".into())
+}
+
 fn print_usage() {
     println!(
         "usage: erza-heart [--data-dir <dir>] <command>\n\
@@ -2076,17 +2638,20 @@ fn print_usage() {
          \x20 daemon                                  Run 24x7 VM heart service (no SQLite, no ML)\n\
          \x20 status [--json]                         Inspect state.json with profiles, IST phase & aging\n\
          \x20 pulse [--json]                          Full AI-usable living-heart snapshot (feeling + want + memory)\n\
-         \x20 narrate [--compact] [--json]            Compact or 1-line prompt-ready narration (zero-SQLite)\n\
+         \x20 narrate [--style default|compact|subtext] [--delta] [--json]  Prompt-ready narration (zero-SQLite)\n\
          \x20 arc [--limit N] [--json]                Bounded-tail emotional trajectory & causal arc (zero-SQLite)\n\
-         \x20 doctor [--json]                         Check VM config, files, inbox backlog & binary footprint mode\n\
+         \x20 simulate [--seq s[:dt]] [--file f] [--horizon S] [--no-couplings] [--json]  Counterfactual dry-run\n\
+         \x20 chapters [list|current|open|close|auto] [--json]  Zero-SQLite autobiographical chapters\n\
+         \x20 doctor [--json]                         Check VM config, files, couplings & binary footprint mode\n\
          \x20 compact [--max-mb N] [--keep-lines N]   Archive & trim oversized 24x7 VM logs safely into archive/\n\
          \x20 want [--json]                           Inspect current imbalance, racing anticipation & restorative pull\n\
          \x20 feel <stimulus> [--why ...] [--apply]   Speak a single moment to the heart (inbox or --apply + pulse)\n\
          \x20 feed [--living] <moments.jsonl> [label] Walk a sandbox heart through a moments file\n\
-         \x20 expect [show|rebuild|predict ...] [--json] Inspect or rebuild transition expectation model\n\
+         \x20 expect [show|rebuild|predict ...] [--source s] [--json]  ExpectModel v2 telemetry & prediction\n\
          \x20 bruises [list|revisit <pattern>] [--json]  Inspect or gently fade recorded bruises\n\
          \x20 affinities [list] [--json]              Inspect emergent favourites (positive resonance memory)\n\
          \x20 query [summary|history|why|spans|unmapped] [--db <p>] [--limit N]\n\
+         \x20 mcp                                     Run stdio JSON-RPC 2.0 MCP server (requires --features mcp)\n\
          \x20 dream [--count N] [--outbox <dir>]      Generate imagined dream moments from ledger\n\
          \x20 demo                                    Run 3-moment demo inside isolated demo-run/\n\
          \x20 version | --version | -V                Print crate version and build footprint mode\n\
@@ -2123,10 +2688,11 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "version" | "-V" | "--version" => {
-            let mode = if cfg!(feature = "sqlite") {
-                "full+sqlite"
-            } else {
-                "vm-slim (no-sqlite)"
+            let mode = match (cfg!(feature = "sqlite"), cfg!(feature = "mcp")) {
+                (true, true) => "full+sqlite+mcp",
+                (true, false) => "full+sqlite",
+                (false, true) => "vm-slim+mcp (no-sqlite)",
+                (false, false) => "vm-slim (no-sqlite)",
             };
             println!("erza-heart v{} ({mode})", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -2158,6 +2724,9 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         "pulse" => cmd_pulse(&dir, &rest[1..]),
         "narrate" => cmd_narrate(&dir, &rest[1..]),
         "arc" => cmd_arc(&dir, &rest[1..]),
+        "simulate" => cmd_simulate(&dir, &rest[1..]),
+        "chapters" => cmd_chapters(&dir, &rest[1..]),
+        "mcp" => cmd_mcp(&dir),
         "doctor" => cmd_doctor(&dir, &rest[1..]),
         "compact" => cmd_compact(&dir, &rest[1..]),
         "feel" => cmd_feel(&dir, &rest[1..]),
@@ -2190,7 +2759,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             }
         }
         other => Err(format!(
-            "unknown command: {other} (use: daemon | status | pulse | narrate | arc | doctor | compact | want | feel | feed | expect | bruises | affinities | query | dream | demo | help)"
+            "unknown command: {other} (use: daemon | status | pulse | narrate | arc | simulate | chapters | mcp | doctor | compact | want | feel | feed | expect | bruises | affinities | query | dream | demo | help)"
         )),
     }
 }
@@ -2225,6 +2794,7 @@ mod tests {
         let mut expect = ExpectModel::default();
         let mut bruises = BruiseStore::default();
         let mut affinities = AffinityStore::default();
+        let mut chapters = ChapterStore::default();
         let mut last_snap = Instant::now();
 
         // First quiet step initializes baseline feeling & journals once.
@@ -2236,6 +2806,7 @@ mod tests {
             &mut expect,
             &mut bruises,
             &mut affinities,
+            &mut chapters,
             5.0,
             &mut last_snap,
             false,
@@ -2251,6 +2822,7 @@ mod tests {
             &mut expect,
             &mut bruises,
             &mut affinities,
+            &mut chapters,
             5.0,
             &mut last_snap,
             false,
@@ -2272,6 +2844,7 @@ mod tests {
             &mut expect,
             &mut bruises,
             &mut affinities,
+            &mut chapters,
             1.0,
             &mut last_snap,
             false,
@@ -2346,7 +2919,7 @@ mod tests {
         assert!(pulse.recent_arc.window_events >= 5);
         assert!(!pulse.recent_arc.feeling_path.is_empty());
 
-        let narration = build_heart_narration(&run_dir, &state, &cfg);
+        let narration = build_heart_narration_styled(&run_dir, &state, &cfg, "default", false);
         assert!(narration.prompt_block.contains("[Erza's Heart |"));
         assert!(narration.prompt_block.contains("Active dials:"));
         assert!(narration.prompt_block.contains("Recent arc:"));
@@ -2359,6 +2932,12 @@ mod tests {
         assert!(narr_json.contains("\"prompt_block\""));
         assert!(narr_json.contains("\"compact_line\""));
         assert!(narr_json.contains("\"recent_arc_summary\""));
+        assert!(narr_json.contains("\"subtext_line\""));
+
+        let narr_sub = build_heart_narration_styled(&run_dir, &state, &cfg, "subtext", true);
+        assert_eq!(narr_sub.style, "subtext");
+        assert!(narr_sub.subtext_line.starts_with("[Subtext | "));
+        assert!(narr_sub.delta_summary.is_some());
 
         // Verify --version / -V succeeds cleanly in CLI dispatch.
         assert!(run_cli(&["erza-heart".into(), "--version".into()]).is_ok());
@@ -2368,6 +2947,10 @@ mod tests {
         assert!(doc.has_state_snapshot);
         assert!(doc.total_data_bytes > 0);
         assert!(doc.compiled_profile_count > 0);
+        assert_eq!(doc.expect_schema_version, 2);
+
+        let doc_cfg = build_doctor_report(cfg_dir);
+        assert!(doc_cfg.coupling_edges >= 10, "expected shipped couplings.json edges, got {}", doc_cfg.coupling_edges);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

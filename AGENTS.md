@@ -36,7 +36,7 @@ Never violate any of the following rules unless the human owner explicitly instr
 
 | Path | Role |
 | --- | --- |
-| `erza-heart-v2/crates/erza-heart/` | Core emotional physics, 98 emotion profiles, `ExpectModel`, `BruiseStore`, `AffinityStore`, `want.rs`, 24×7 daemon, and JSON CLI. |
+| `erza-heart-v2/crates/erza-heart/` | Core emotional physics, sparse `couplings.json`, 98 emotion profiles, `ExpectModel v2`, `BruiseStore`, `AffinityStore`, zero-SQLite `ChapterStore`, `simulate`, `want.rs`, optional stdio `--features mcp`, 24×7 daemon, and JSON CLI. |
 | `erza-heart-v2/crates/erza-ears/` | Audio decoding (`symphonia`), pure-DSP + optional ONNX/CUDA stem/harmony/Whisper analysis, `song_context.json` + `song_sheet.md`, and `listen` playback. |
 | `erza-heart-v2/crates/erza-words/` | Proposal-only text heuristic inlet (`suggest`) and explicit moment emitter (`emit` with mandatory `--why`). |
 | `erza-heart-v2/crates/erza-compose/` | Intent JSON -> Standard MIDI File (`.mid`) + `self_moments.jsonl` outbox bridge. |
@@ -56,14 +56,23 @@ erza-heart --data-dir "$ERZA_HEART_DATA_DIR" doctor --json
 # Read full living-heart state (feelings, top profiles, want, bruises, affinities, expect)
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" pulse --json
 
-# Compact human/prompt-ready narration (zero-SQLite, low token count)
+# Compact, subtext, or delta prompt-ready narration (zero-SQLite, low token count)
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate --compact
-erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate --json
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate --style subtext --delta
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" narrate --style subtext --delta --json
+
+# Counterfactual dry-run simulation & zero-SQLite autobiographical chapters
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" simulate --seq "buildup_tension:5,resolution_home:3" --horizon 60 --json
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" chapters list --json
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" chapters auto --json
 
 # Bounded-tail emotional trajectory & 24x7 VM log maintenance (zero-SQLite)
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" arc --limit 12 --json
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" compact --json
+
+# Optional native stdio MCP server (when built with --features mcp)
+erza-heart --data-dir "$ERZA_HEART_DATA_DIR" mcp
 
 # Targeted state views
 erza-heart --data-dir "$ERZA_HEART_DATA_DIR" status --json
@@ -113,11 +122,14 @@ cd erza-heart-v2
 # 1. Full workspace tests (all 4 crates + integration + stress_bench)
 cargo test --workspace
 
-# 2. Zero-SQLite VM tests for erza-heart
+# 2. Zero-SQLite VM & MCP feature tests for erza-heart
 cargo test -p erza-heart --no-default-features
+cargo test -p erza-heart --no-default-features --features mcp
+cargo test -p erza-heart --features mcp
 
-# 3. Verify minimal VM binary compiles cleanly
+# 3. Verify minimal VM binary compiles cleanly (with and without mcp)
 cargo build --profile vm -p erza-heart --no-default-features
+cargo build --profile vm -p erza-heart --no-default-features --features mcp
 ```
 
 ### Pre-Commit / PR Sanity Checks

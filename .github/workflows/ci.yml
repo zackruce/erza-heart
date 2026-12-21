@@ -35,9 +35,13 @@ jobs:
         working-directory: erza-heart-v2
         run: cargo test -p erza-heart --no-default-features
 
-      - name: Build minimal 24x7 VM binary
+      - name: Run zero-SQLite + MCP tests (erza-heart --no-default-features --features mcp)
         working-directory: erza-heart-v2
-        run: cargo build --profile vm -p erza-heart --no-default-features
+        run: cargo test -p erza-heart --no-default-features --features mcp
+
+      - name: Build minimal 24x7 VM binary (with MCP)
+        working-directory: erza-heart-v2
+        run: cargo build --profile vm -p erza-heart --no-default-features --features mcp
 
       - name: Smoke-test VM binary
         working-directory: erza-heart-v2

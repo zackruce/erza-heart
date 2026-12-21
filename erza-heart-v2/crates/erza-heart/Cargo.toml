@@ -1,6 +1,6 @@
 [package]
 name = "erza-heart"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 
 [lib]
@@ -15,12 +15,13 @@ path = "src/main.rs"
 # `sqlite` is enabled by default for the `erza-heart` binary's on-demand `query`
 # subcommand, and disabled by sibling crates (`erza-ears`, `erza-words`,
 # `erza-compose`) so zero SQLite C code bloats them. You can also build a
-# minimal ~350 KB VM daemon via `cargo build --release -p erza-heart --no-default-features`.
+# minimal ~350-700 KB VM daemon via `cargo build --profile vm -p erza-heart --no-default-features`.
+# `mcp` enables the zero-extra-dependency stdio JSON-RPC 2.0 MCP server (`erza-heart mcp`).
 default = ["sqlite"]
 sqlite = ["dep:rusqlite"]
+mcp = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"], optional = true }
-

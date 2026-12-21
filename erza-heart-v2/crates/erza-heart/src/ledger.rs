@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::affinities::{self, AffinityEvent, AffinityStore};
 use crate::bruises::{self, BruiseConfig, BruiseEvent, BruiseStore};
+use crate::couplings::CouplingMatrix;
 use crate::dials::Dials;
 use crate::expect::ExpectModel;
 use crate::moment::Moment;
@@ -78,6 +79,8 @@ pub struct InboxSummary {
     pub peak_novelty: f64,
     pub peak_lastness: f64,
     pub applied_log: Vec<(String, String)>,
+    /// Bounded list of `(ts, stimulus, imagined)` for updating an open `ChapterStore`.
+    pub applied_chapter_events: Vec<(f64, String, bool)>,
 }
 
 /// Exclusive single-instance daemon lock (`heart.lock`) with dead-PID stale
@@ -584,8 +587,39 @@ pub fn commit_moment_batch_with_affinities(
     moments: &[Moment],
     expect_model: Option<&mut ExpectModel>,
     bruise_cfg: Option<&BruiseConfig>,
+    bruise_store: Option<&mut BruiseStore>,
+    affinity_store: Option<&mut AffinityStore>,
+) -> io::Result<usize> {
+    commit_moment_batch_full(
+        dir,
+        state,
+        params,
+        profs,
+        seen,
+        moments,
+        expect_model,
+        bruise_cfg,
+        bruise_store,
+        affinity_store,
+        None,
+    )
+}
+
+/// Full v2.2.0 atomic batch commit supporting `ExpectModel v2`, `BruiseStore`,
+/// `AffinityStore`, and optional sparse cross-dial `CouplingMatrix`.
+#[allow(clippy::too_many_arguments)]
+pub fn commit_moment_batch_full(
+    dir: &Path,
+    state: &mut HeartState,
+    params: &Params,
+    profs: &[Profile],
+    seen: &mut HashSet<String>,
+    moments: &[Moment],
+    expect_model: Option<&mut ExpectModel>,
+    bruise_cfg: Option<&BruiseConfig>,
     mut bruise_store: Option<&mut BruiseStore>,
     mut affinity_store: Option<&mut AffinityStore>,
+    couplings: Option<&CouplingMatrix>,
 ) -> io::Result<usize> {
     if moments.is_empty() {
         return Ok(0);
@@ -599,7 +633,7 @@ pub fn commit_moment_batch_with_affinities(
     let mut unmapped_buf = String::new();
     let mut bruise_events: Vec<BruiseEvent> = Vec::new();
     let mut affinity_events: Vec<AffinityEvent> = Vec::new();
-    let mut observed_stimuli: Vec<String> = Vec::new();
+    let mut observed_stimuli: Vec<(String, String, f64)> = Vec::new();
     let mut next_bruise_store = bruise_store.as_deref().cloned();
     let mut next_affinity_store = affinity_store.as_deref().cloned();
 
@@ -654,7 +688,15 @@ pub fn commit_moment_batch_with_affinities(
 
         let pre_now = next_state.now();
         next_state.note_source(&m.source);
-        next_state.apply_push(params, &m.pushes, m.strength() * total_mult);
+        let eff_pushes = match couplings {
+            Some(mat) if !mat.is_empty() => Some(mat.expand_pushes(&m.pushes)),
+            _ => None,
+        };
+        next_state.apply_push(
+            params,
+            eff_pushes.as_ref().unwrap_or(&m.pushes),
+            m.strength() * total_mult,
+        );
         next_state
             .validate_finite()
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
@@ -720,7 +762,7 @@ pub fn commit_moment_batch_with_affinities(
         }
 
         if m.imagined != Some(true) {
-            observed_stimuli.push(m.stimulus.clone());
+            observed_stimuli.push((m.source.clone(), m.stimulus.clone(), m.ts));
         }
         next_keys.push(key);
     }
@@ -742,8 +784,8 @@ pub fn commit_moment_batch_with_affinities(
 
     if let Some(em) = expect_model {
         if !observed_stimuli.is_empty() {
-            for stim in &observed_stimuli {
-                em.observe(stim);
+            for (src, stim, ts) in &observed_stimuli {
+                em.observe_moment(src, stim, *ts);
             }
             let _ = em.save(dir);
         }
@@ -803,10 +845,43 @@ pub fn process_inbox_once_cached(
     sigs: &HashMap<String, Signature>,
     profs: &[Profile],
     seen: &mut HashSet<String>,
+    expect_model: Option<&mut ExpectModel>,
+    bruise_cfg: Option<&BruiseConfig>,
+    cached_bruises: Option<&mut BruiseStore>,
+    cached_affinities: Option<&mut AffinityStore>,
+    enforce_grace: bool,
+) -> io::Result<InboxSummary> {
+    process_inbox_once_full(
+        dir,
+        state,
+        params,
+        sigs,
+        profs,
+        seen,
+        expect_model,
+        bruise_cfg,
+        cached_bruises,
+        cached_affinities,
+        None,
+        enforce_grace,
+    )
+}
+
+/// Full v2.2.0 inbox processor supporting `ExpectModel v2`, cached stores, and
+/// optional sparse cross-dial `CouplingMatrix`.
+#[allow(clippy::too_many_arguments)]
+pub fn process_inbox_once_full(
+    dir: &Path,
+    state: &mut HeartState,
+    params: &Params,
+    sigs: &HashMap<String, Signature>,
+    profs: &[Profile],
+    seen: &mut HashSet<String>,
     mut expect_model: Option<&mut ExpectModel>,
     bruise_cfg: Option<&BruiseConfig>,
     mut cached_bruises: Option<&mut BruiseStore>,
     mut cached_affinities: Option<&mut AffinityStore>,
+    couplings: Option<&CouplingMatrix>,
     enforce_grace: bool,
 ) -> io::Result<InboxSummary> {
     let inbox = dir.join("inbox");
@@ -969,8 +1044,8 @@ pub fn process_inbox_once_cached(
             }
             if !has_explicit_surprise {
                 if let Some(em) = sim_expect.as_ref() {
-                    m.surprise = em.surprise_for(&m.stimulus);
-                    m.surprise_source = Some("expect_v1".into());
+                    m.surprise = em.surprise_for_moment(&m.source, &m.stimulus, m.ts);
+                    m.surprise_source = Some("expect_v2".into());
                 }
             }
             if let Err(e) = m.validate() {
@@ -979,7 +1054,7 @@ pub fn process_inbox_once_cached(
             }
             if let Some(em) = sim_expect.as_mut() {
                 if m.imagined != Some(true) {
-                    em.observe(&m.stimulus);
+                    em.observe_moment(&m.source, &m.stimulus, m.ts);
                 }
             }
             resolved.push(m);
@@ -997,7 +1072,7 @@ pub fn process_inbox_once_cached(
         let active_affinities = cached_affinities
             .as_deref_mut()
             .or(owned_affinities.as_mut());
-        match commit_moment_batch_with_affinities(
+        match commit_moment_batch_full(
             dir,
             state,
             params,
@@ -1008,6 +1083,7 @@ pub fn process_inbox_once_cached(
             bruise_cfg,
             active_bruises,
             active_affinities,
+            couplings,
         ) {
             Ok(applied) => {
                 summary.applied_moments += applied;
@@ -1034,6 +1110,13 @@ pub fn process_inbox_once_cached(
                             summary
                                 .applied_log
                                 .push((m.stimulus.clone(), m.why.clone()));
+                        }
+                        if summary.applied_chapter_events.len() < 64 {
+                            summary.applied_chapter_events.push((
+                                m.ts,
+                                m.stimulus.clone(),
+                                m.imagined == Some(true),
+                            ));
                         }
                     }
                 }
