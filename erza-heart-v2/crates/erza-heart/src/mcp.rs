@@ -25,6 +25,7 @@ use crate::state::{HeartState, Params, ist_hour_from_unix, modulated_baseline_fo
 use crate::want;
 
 pub const PROTOCOL_VERSION: &str = "2024-11-05";
+pub const MAX_STDIO_LINE_BYTES: usize = 1024 * 1024;
 
 fn unix_now_s() -> f64 {
     SystemTime::now()
@@ -294,6 +295,12 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
             let mut m = signatures::resolve(raw, &sigs);
             std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
             if apply {
+                let _lock = ledger::DaemonLock::acquire(data_dir).map_err(|e| {
+                    format!(
+                        "cannot apply directly while a live daemon holds {}/heart.lock (use apply=false to queue into inbox/): {e}",
+                        data_dir.display()
+                    )
+                })?;
                 let mut expect = ExpectModel::load_or_default(data_dir);
                 if explicit_surprise.is_none() {
                     m.surprise = expect.surprise_for_moment(&m.source, &m.stimulus, m.ts);
@@ -360,12 +367,7 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                         o.remove("surprise");
                     }
                 }
-                let fname = format!(
-                    "{}_{}_mcp_{}.json",
-                    ts as u64,
-                    std::process::id(),
-                    crate::outbox::sanitize_slug(&m.stimulus)
-                );
+                let fname = crate::outbox::unique_inbox_filename(ts, "mcp", &m.stimulus);
                 let dest = inbox.join(&fname);
                 let bytes = serde_json::to_vec(&val).map_err(|e| e.to_string())?;
                 crate::outbox::atomic_write_bytes(&dest, &bytes).map_err(|e| e.to_string())?;
@@ -378,9 +380,16 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
         }
         "heart_simulate" => {
             let seq_s = args.get("seq").and_then(|v| v.as_str()).unwrap_or("");
-            let horizon_s = args.get("horizon_s").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let horizon_s = match args.get("horizon_s") {
+                None | Some(Value::Null) => 0.0,
+                Some(v) => v
+                    .as_f64()
+                    .ok_or_else(|| "horizon_s must be a finite number".to_string())?,
+            };
+            let horizon_s = simulate::validate_horizon_s(horizon_s)?;
             let use_couplings = args.get("use_couplings").and_then(|v| v.as_bool()).unwrap_or(true);
             let steps = simulate::parse_seq_spec(seq_s)?;
+            simulate::validate_steps(&steps)?;
             let state = ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&params));
             let expect = ExpectModel::load_or_default(data_dir);
             let b_store = BruiseStore::load(data_dir);
@@ -497,13 +506,49 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
     }
 }
 
-/// Handle a single parsed JSON-RPC 2.0 request. Returns `None` for notifications.
-pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Option<Value> {
-    let id = req.get("id").cloned();
-    let method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
-    let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
+fn rpc_error(id: Value, code: i64, message: impl Into<String>) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message.into() }
+    })
+}
 
-    // Notifications carry no `id` and expect no reply.
+/// Handle a single parsed JSON-RPC 2.0 request. Returns `None` for valid notifications.
+pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Option<Value> {
+    let Some(obj) = req.as_object() else {
+        return Some(rpc_error(
+            Value::Null,
+            -32600,
+            "invalid request: expected JSON object",
+        ));
+    };
+
+    let id = obj.get("id").cloned();
+    let err_id = id.clone().unwrap_or(Value::Null);
+
+    match obj.get("jsonrpc").and_then(|v| v.as_str()) {
+        Some("2.0") => {}
+        _ => {
+            return Some(rpc_error(
+                err_id,
+                -32600,
+                "invalid request: jsonrpc must be \"2.0\"",
+            ));
+        }
+    }
+
+    let Some(method) = obj.get("method").and_then(|v| v.as_str()).filter(|m| !m.is_empty()) else {
+        return Some(rpc_error(
+            err_id,
+            -32600,
+            "invalid request: missing or non-string method",
+        ));
+    };
+
+    let params = obj.get("params").cloned().unwrap_or_else(|| json!({}));
+
+    // Notifications carry no `id` (or use `notifications/*`) and expect no reply.
     if id.is_none() || method.starts_with("notifications/") {
         return None;
     }
@@ -559,34 +604,120 @@ pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Op
     })
 }
 
+fn write_rpc_response<W: Write>(out: &mut W, val: &Value) -> io::Result<()> {
+    let mut s = serde_json::to_string(val).unwrap_or_else(|_| "{}".into());
+    s.push('\n');
+    out.write_all(s.as_bytes())?;
+    out.flush()
+}
+
+/// Process newline-delimited JSON-RPC 2.0 frames from `reader` to `writer`
+/// with a strict `MAX_STDIO_LINE_BYTES` (1 MiB) per-frame cap. Oversized frames
+/// are drained to the next newline and receive a `-32600` error without OOM.
+pub fn serve_reader_writer<R: BufRead, W: Write>(
+    mut reader: R,
+    mut writer: W,
+    data_dir: &Path,
+    config_dir: &Path,
+) -> io::Result<()> {
+    let mut line_buf: Vec<u8> = Vec::new();
+    let mut oversized = false;
+
+    loop {
+        let buf = reader.fill_buf()?;
+        if buf.is_empty() {
+            if oversized {
+                let err = rpc_error(
+                    Value::Null,
+                    -32600,
+                    format!("invalid request: frame exceeds {MAX_STDIO_LINE_BYTES} byte limit"),
+                );
+                write_rpc_response(&mut writer, &err)?;
+            } else if !line_buf.is_empty() {
+                dispatch_frame(&line_buf, &mut writer, data_dir, config_dir)?;
+            }
+            break;
+        }
+
+        if let Some(nl_pos) = buf.iter().position(|&b| b == b'\n') {
+            if !oversized {
+                if line_buf.len() + nl_pos > MAX_STDIO_LINE_BYTES {
+                    oversized = true;
+                    line_buf.clear();
+                } else {
+                    line_buf.extend_from_slice(&buf[..nl_pos]);
+                }
+            }
+            reader.consume(nl_pos + 1);
+
+            if oversized {
+                let err = rpc_error(
+                    Value::Null,
+                    -32600,
+                    format!("invalid request: frame exceeds {MAX_STDIO_LINE_BYTES} byte limit"),
+                );
+                write_rpc_response(&mut writer, &err)?;
+                oversized = false;
+                line_buf.clear();
+            } else {
+                dispatch_frame(&line_buf, &mut writer, data_dir, config_dir)?;
+                line_buf.clear();
+            }
+        } else {
+            let chunk_len = buf.len();
+            if !oversized {
+                if line_buf.len() + chunk_len > MAX_STDIO_LINE_BYTES {
+                    oversized = true;
+                    line_buf.clear();
+                } else {
+                    line_buf.extend_from_slice(buf);
+                }
+            }
+            reader.consume(chunk_len);
+        }
+    }
+    Ok(())
+}
+
+fn dispatch_frame<W: Write>(
+    raw: &[u8],
+    writer: &mut W,
+    data_dir: &Path,
+    config_dir: &Path,
+) -> io::Result<()> {
+    let resp = match std::str::from_utf8(raw) {
+        Ok(text) => {
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                return Ok(());
+            }
+            match serde_json::from_str::<Value>(trimmed) {
+                Ok(req) => handle_rpc_request(&req, data_dir, config_dir),
+                Err(e) => Some(rpc_error(
+                    Value::Null,
+                    -32700,
+                    format!("parse error: {e}"),
+                )),
+            }
+        }
+        Err(e) => Some(rpc_error(
+            Value::Null,
+            -32700,
+            format!("parse error: invalid utf-8: {e}"),
+        )),
+    };
+    if let Some(val) = resp {
+        write_rpc_response(writer, &val)?;
+    }
+    Ok(())
+}
+
 /// Run the stdio JSON-RPC 2.0 MCP loop until EOF.
 pub fn serve_stdio(data_dir: &Path, config_dir: &Path) -> io::Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
-    let mut out = io::BufWriter::new(stdout.lock());
-
-    for line in stdin.lock().lines() {
-        let line = line?;
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let resp = match serde_json::from_str::<Value>(trimmed) {
-            Ok(req) => handle_rpc_request(&req, data_dir, config_dir),
-            Err(e) => Some(json!({
-                "jsonrpc": "2.0",
-                "id": Value::Null,
-                "error": { "code": -32700, "message": format!("parse error: {e}") }
-            })),
-        };
-        if let Some(val) = resp {
-            let mut s = serde_json::to_string(&val).unwrap_or_else(|_| "{}".into());
-            s.push('\n');
-            out.write_all(s.as_bytes())?;
-            out.flush()?;
-        }
-    }
-    Ok(())
+    let out = io::BufWriter::new(stdout.lock());
+    serve_reader_writer(stdin.lock(), out, data_dir, config_dir)
 }
 
 #[cfg(test)]
@@ -656,6 +787,156 @@ mod tests {
         .unwrap();
         assert_eq!(chap["result"]["isError"], false);
         assert!(chap["result"]["content"][0]["text"].as_str().unwrap().contains("mcp-session"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_enforces_daemon_lock_on_direct_apply_and_unique_capped_inbox_files() {
+        let dir = std::env::temp_dir().join(format!("erza_mcp_lock_inbox_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = Path::new(env!("CARGO_MANIFEST_DIR"));
+
+        // Hold DaemonLock to simulate a live daemon.
+        let lock = ledger::DaemonLock::acquire(&dir).unwrap();
+        let blocked = handle_rpc_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {
+                    "name": "heart_feel",
+                    "arguments": { "stimulus": "warm_recognition", "apply": true }
+                }
+            }),
+            &dir,
+            cfg,
+        )
+        .unwrap();
+        assert_eq!(blocked["result"]["isError"], true);
+        assert!(blocked["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("heart.lock"));
+        assert!(!dir.join("state.json").exists(), "state.json must stay untouched when locked");
+
+        // Release lock: direct apply succeeds cleanly and releases lock.
+        drop(lock);
+        let applied = handle_rpc_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "heart_feel",
+                    "arguments": { "stimulus": "warm_recognition", "apply": true }
+                }
+            }),
+            &dir,
+            cfg,
+        )
+        .unwrap();
+        assert_eq!(applied["result"]["isError"], false);
+        assert!(dir.join("state.json").exists());
+        assert!(!dir.join("heart.lock").exists());
+
+        // Two rapid same-second queued calls produce distinct files, and 300-char stimulus succeeds.
+        let q1 = handle_rpc_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": { "name": "heart_feel", "arguments": { "stimulus": "warm_recognition", "apply": false } }
+            }),
+            &dir,
+            cfg,
+        )
+        .unwrap();
+        let q2 = handle_rpc_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 13,
+                "method": "tools/call",
+                "params": { "name": "heart_feel", "arguments": { "stimulus": "warm_recognition", "apply": false } }
+            }),
+            &dir,
+            cfg,
+        )
+        .unwrap();
+        let long_stim = "x".repeat(300);
+        let q3 = handle_rpc_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 14,
+                "method": "tools/call",
+                "params": { "name": "heart_feel", "arguments": { "stimulus": long_stim, "apply": false } }
+            }),
+            &dir,
+            cfg,
+        )
+        .unwrap();
+        assert_eq!(q1["result"]["isError"], false);
+        assert_eq!(q2["result"]["isError"], false);
+        assert_eq!(q3["result"]["isError"], false);
+        let inbox_count = std::fs::read_dir(dir.join("inbox")).unwrap().count();
+        assert_eq!(inbox_count, 3);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_validates_jsonrpc_objects_bounds_stdio_frames_and_simulate_limits() {
+        let dir = std::env::temp_dir().join(format!("erza_mcp_proto_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = Path::new(env!("CARGO_MANIFEST_DIR"));
+
+        // Non-object JSON and missing method must return -32600.
+        for bad in [
+            json!([]),
+            json!(42),
+            json!({}),
+            json!({"jsonrpc": "2.0", "id": 5}),
+            json!({"jsonrpc": "1.0", "id": 6, "method": "ping"}),
+        ] {
+            let resp = handle_rpc_request(&bad, &dir, cfg).expect("invalid request must get error response");
+            assert_eq!(resp["error"]["code"], -32600, "expected -32600 for {bad}");
+        }
+
+        // Simulation limits rejected cleanly via tool error.
+        let bad_sim = handle_rpc_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 20,
+                "method": "tools/call",
+                "params": {
+                    "name": "heart_simulate",
+                    "arguments": { "horizon_s": 1e308 }
+                }
+            }),
+            &dir,
+            cfg,
+        )
+        .unwrap();
+        assert_eq!(bad_sim["result"]["isError"], true);
+
+        // Oversized (> 1 MiB) frame is drained and returns -32600 while keeping session alive.
+        let mut input = Vec::new();
+        input.extend_from_slice(&vec![b'a'; MAX_STDIO_LINE_BYTES + 128]);
+        input.push(b'\n');
+        input.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"ping\"}\n");
+        let mut output = Vec::new();
+        serve_reader_writer(io::Cursor::new(input), &mut output, &dir, cfg).unwrap();
+
+        let out_str = String::from_utf8(output).unwrap();
+        let lines: Vec<&str> = out_str.lines().collect();
+        assert_eq!(lines.len(), 2);
+        let r0: Value = serde_json::from_str(lines[0]).unwrap();
+        let r1: Value = serde_json::from_str(lines[1]).unwrap();
+        assert_eq!(r0["error"]["code"], -32600);
+        assert_eq!(r1["id"], 99);
+        assert!(r1["result"].is_object());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

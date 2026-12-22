@@ -20,6 +20,7 @@ const WHISPER_HOP: usize = 160;
 const WHISPER_N_MELS: usize = 80;
 const WHISPER_FRAMES: usize = 3000;
 const WHISPER_CHUNK_SAMPLES: usize = 480_000; // 30.0 s @ 16 kHz
+const MAX_VOCAB_ID: usize = 262_144;
 
 const TOK_EOT: i64 = 50257;
 const TOK_SOT: i64 = 50258;
@@ -49,6 +50,11 @@ impl WhisperVocab {
         let map: HashMap<String, usize> = serde_json::from_str(&text)
             .map_err(|e| format!("parse whisper vocab: {e}"))?;
         let max_id = map.values().copied().max().unwrap_or(0);
+        if max_id > MAX_VOCAB_ID {
+            return Err(format!(
+                "whisper vocab max_id {max_id} exceeds maximum allowed ({MAX_VOCAB_ID})"
+            ));
+        }
         let mut id_to_token = vec![String::new(); max_id + 1];
         for (tok, id) in map {
             if id < id_to_token.len() {
@@ -705,5 +711,18 @@ mod tests {
         assert_eq!(clean[0].text, "There's a silence in the things we said");
         assert_eq!(clean[1].text, "Every word hangs heavy in the air");
         assert_eq!(clean[2].text, "And I don't know how to let it go");
+    }
+
+    #[test]
+    fn whisper_vocab_rejects_extreme_max_id_without_oom() {
+        let path = std::env::temp_dir().join(format!("erza_whisper_bad_vocab_{}.json", std::process::id()));
+        fs::write(&path, r#"{"hello": 999999999}"#).unwrap();
+        let err = WhisperVocab::load(&path).err().expect("extreme token ID must fail cleanly");
+        assert!(err.contains("exceeds maximum allowed"), "unexpected error: {err}");
+
+        fs::write(&path, r#"{"hello": 42}"#).unwrap();
+        let vocab = WhisperVocab::load(&path).expect("valid small vocab must load");
+        assert_eq!(vocab.id_to_token[42], "hello");
+        let _ = fs::remove_file(&path);
     }
 }

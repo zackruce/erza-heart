@@ -8,6 +8,8 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 const SR: usize = 44_100;
+pub const MAX_SYNTH_DURATION_S: f64 = 1_200.0; // 20 minutes
+pub const MAX_SYNTH_SAMPLES: usize = SR * 1_200;
 
 struct SynthNote {
     channel: u8,
@@ -38,6 +40,9 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
         Timing::Metrical(t) => t.as_int() as f64,
         Timing::Timecode(_, _) => 480.0,
     };
+    if !tpq.is_finite() || tpq <= 0.0 {
+        return Err(format!("invalid MIDI ticks-per-quarter-note (tpq={tpq})"));
+    }
 
     // Extract tempo (default 120 BPM = 500,000 us/beat) from track 0.
     let mut us_per_beat = 500_000.0f64;
@@ -49,6 +54,9 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
             }
         }
     }
+    if !us_per_beat.is_finite() || us_per_beat <= 0.0 {
+        return Err(format!("invalid MIDI tempo (us_per_beat={us_per_beat})"));
+    }
     let secs_per_tick = (us_per_beat / 1_000_000.0) / tpq;
 
     let mut notes: Vec<SynthNote> = Vec::new();
@@ -58,7 +66,7 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
         let mut tick = 0u64;
         let mut active: HashMap<(u8, u8), (f64, f64)> = HashMap::new();
         for ev in track {
-            tick += ev.delta.as_int() as u64;
+            tick = tick.saturating_add(ev.delta.as_int() as u64);
             let t_s = tick as f64 * secs_per_tick;
             if let TrackEventKind::Midi { channel, message } = ev.kind {
                 let ch = channel.as_int();
@@ -88,7 +96,25 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
 
     let total_s = max_end_s + 2.0; // leave natural 2s reverb/release tail
+    if !total_s.is_finite() || total_s > MAX_SYNTH_DURATION_S {
+        return Err(format!(
+            "MIDI duration ({total_s:.1}s) exceeds maximum synth limit ({MAX_SYNTH_DURATION_S:.0}s)"
+        ));
+    }
     let total_samples = (total_s * SR as f64).ceil() as usize;
+    if total_samples > MAX_SYNTH_SAMPLES {
+        return Err(format!(
+            "MIDI sample count ({total_samples}) exceeds maximum synth limit ({MAX_SYNTH_SAMPLES})"
+        ));
+    }
+    let data_bytes: u32 = total_samples
+        .checked_mul(4)
+        .and_then(|b| u32::try_from(b).ok())
+        .filter(|&b| b.checked_add(36).is_some())
+        .ok_or_else(|| {
+            format!("WAV data size overflows 32-bit RIFF limit ({total_samples} samples)")
+        })?;
+
     let mut left = vec![0.0f64; total_samples];
     let mut right = vec![0.0f64; total_samples];
 
@@ -190,7 +216,6 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
     let scale = (0.84 / peak).min(1.5);
 
     // Encode standard 44.1 kHz 16-bit stereo RIFF WAVE.
-    let data_bytes = (total_samples * 4) as u32;
     let mut wav = Vec::with_capacity(44 + data_bytes as usize);
     wav.extend_from_slice(b"RIFF");
     wav.extend_from_slice(&(36u32 + data_bytes).to_le_bytes());
@@ -214,4 +239,64 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
 
     Ok(wav)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use midly::num::{u15, u28, u4, u7};
+    use midly::{Format, Header, MetaMessage, TrackEvent};
+
+    #[test]
+    fn synth_rejects_zero_tpq_cleanly() {
+        let smf = Smf {
+            header: Header::new(Format::SingleTrack, Timing::Metrical(u15::new(0))),
+            tracks: vec![vec![TrackEvent {
+                delta: u28::new(0),
+                kind: TrackEventKind::Meta(MetaMessage::EndOfTrack),
+            }]],
+        };
+        let mut bytes = Vec::new();
+        smf.write(&mut bytes).unwrap();
+        let err = render_midi_to_wav(&bytes).unwrap_err();
+        assert!(err.contains("tpq"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn synth_rejects_excessive_duration_without_allocating() {
+        // 1 beat = 0.5s @ 120 BPM, tpq = 1 -> 10,000 ticks = 5,000s > MAX_SYNTH_DURATION_S (1200s)
+        let smf = Smf {
+            header: Header::new(Format::SingleTrack, Timing::Metrical(u15::new(1))),
+            tracks: vec![vec![
+                TrackEvent {
+                    delta: u28::new(0),
+                    kind: TrackEventKind::Midi {
+                        channel: u4::new(0),
+                        message: MidiMessage::NoteOn {
+                            key: u7::new(60),
+                            vel: u7::new(80),
+                        },
+                    },
+                },
+                TrackEvent {
+                    delta: u28::new(10_000),
+                    kind: TrackEventKind::Midi {
+                        channel: u4::new(0),
+                        message: MidiMessage::NoteOff {
+                            key: u7::new(60),
+                            vel: u7::new(0),
+                        },
+                    },
+                },
+                TrackEvent {
+                    delta: u28::new(0),
+                    kind: TrackEventKind::Meta(MetaMessage::EndOfTrack),
+                },
+            ]],
+        };
+        let mut bytes = Vec::new();
+        smf.write(&mut bytes).unwrap();
+        let err = render_midi_to_wav(&bytes).unwrap_err();
+        assert!(err.contains("exceeds maximum synth limit"), "unexpected error: {err}");
+    }
 }

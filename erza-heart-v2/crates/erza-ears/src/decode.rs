@@ -13,6 +13,23 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
 pub const TARGET_SR: usize = 44_100;
+pub const MIN_SAMPLE_RATE: usize = 8_000;
+pub const MAX_SAMPLE_RATE: usize = 384_000;
+/// Cap initial `Vec::with_capacity` pre-allocation from untrusted container headers (~16 MiB/ch).
+pub const MAX_PREALLOC_FRAMES: usize = 4_000_000;
+/// Maximum decoded audio duration (30 minutes), sufficient for standard songs up to 20+ minutes.
+pub const MAX_DECODED_DURATION_S: usize = 1_800;
+/// Hard ceiling on decoded frames per channel across all sample rates.
+pub const MAX_DECODED_FRAMES_HARD: usize = 150_000_000;
+
+pub fn validate_sample_rate(sr: usize) -> Result<(), String> {
+    if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sr) {
+        return Err(format!(
+            "unsupported sample rate {sr} Hz (expected {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE} Hz)"
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone)]
 pub struct DecodedAudio {
@@ -57,12 +74,21 @@ pub fn decode_and_resample(path: &Path) -> Result<DecodedAudio, String> {
         .codec_params
         .sample_rate
         .ok_or_else(|| "missing sample rate in audio stream".to_string())? as usize;
+    validate_sample_rate(src_sr)?;
+
+    let max_decoded_frames = src_sr
+        .saturating_mul(MAX_DECODED_DURATION_S)
+        .min(MAX_DECODED_FRAMES_HARD);
 
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|e| format!("create decoder: {e}"))?;
 
-    let est_frames = track.codec_params.n_frames.unwrap_or(0) as usize;
+    let est_frames = track
+        .codec_params
+        .n_frames
+        .unwrap_or(0)
+        .min(MAX_PREALLOC_FRAMES as u64) as usize;
     let mut left: Vec<f32> = Vec::with_capacity(est_frames);
     let mut right: Vec<f32> = Vec::with_capacity(est_frames);
     let mut sbuf: Option<SampleBuffer<f32>> = None;
@@ -98,6 +124,16 @@ pub fn decode_and_resample(path: &Path) -> Result<DecodedAudio, String> {
                 };
                 buf.copy_interleaved_ref(decoded);
                 let samples = buf.samples();
+                let incoming_frames = if ch == 1 {
+                    samples.len()
+                } else {
+                    samples.len() / ch
+                };
+                if left.len().saturating_add(incoming_frames) > max_decoded_frames {
+                    return Err(format!(
+                        "audio stream exceeds maximum decoded frame limit ({max_decoded_frames} frames)"
+                    ));
+                }
                 if ch == 1 {
                     left.extend_from_slice(samples);
                     right.extend_from_slice(samples);
@@ -189,6 +225,8 @@ pub fn find_trimmed_end(left: &[f32], right: &[f32], sr: usize) -> usize {
 /// Resample mono audio cleanly between arbitrary sample rates (used to feed
 /// 22,050 Hz mono harmonic stems into Basic Pitch ONNX).
 pub fn resample_mono(mono: &[f32], src_sr: usize, dst_sr: usize) -> Result<Vec<f32>, String> {
+    validate_sample_rate(src_sr)?;
+    validate_sample_rate(dst_sr)?;
     if src_sr == dst_sr {
         return Ok(mono.to_vec());
     }
@@ -223,6 +261,8 @@ fn resample_stereo(
     src_sr: usize,
     dst_sr: usize,
 ) -> Result<[Vec<f32>; 2], String> {
+    validate_sample_rate(src_sr)?;
+    validate_sample_rate(dst_sr)?;
     let chunk_size = 1024usize;
     let mut resampler = FftFixedIn::<f32>::new(src_sr, dst_sr, chunk_size, 2, 2)
         .map_err(|e| format!("rubato init ({src_sr}->{dst_sr}): {e}"))?;
@@ -287,4 +327,47 @@ pub fn write_test_wav(path: &Path, sample_rate: u32, mono: &[f32]) -> Result<(),
         f.write_all(&clamped.to_le_bytes()).map_err(|e| e.to_string())?;
     }
     f.flush().map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn decode_rejects_malformed_44byte_wav_without_oom() {
+        let path = std::env::temp_dir().join(format!("erza_ears_oom_wav_{}.wav", std::process::id()));
+        // 44-byte WAV header claiming data chunk size = 0x7FFFFFFC (~2.14 GB) with 0 payload bytes.
+        let mut hdr = Vec::with_capacity(44);
+        hdr.extend_from_slice(b"RIFF");
+        hdr.extend_from_slice(&0x7FFFFFFCu32.to_le_bytes());
+        hdr.extend_from_slice(b"WAVE");
+        hdr.extend_from_slice(b"fmt ");
+        hdr.extend_from_slice(&16u32.to_le_bytes());
+        hdr.extend_from_slice(&1u16.to_le_bytes()); // PCM
+        hdr.extend_from_slice(&1u16.to_le_bytes()); // Mono
+        hdr.extend_from_slice(&44100u32.to_le_bytes());
+        hdr.extend_from_slice(&88200u32.to_le_bytes());
+        hdr.extend_from_slice(&2u16.to_le_bytes());
+        hdr.extend_from_slice(&16u16.to_le_bytes());
+        hdr.extend_from_slice(b"data");
+        hdr.extend_from_slice(&0x7FFFFFFCu32.to_le_bytes());
+        assert_eq!(hdr.len(), 44);
+        fs::write(&path, &hdr).unwrap();
+
+        let res = decode_and_resample(&path);
+        assert!(res.is_err(), "44-byte malformed WAV must return Err cleanly without OOM");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn sample_rate_validation_rejects_out_of_range_rates() {
+        assert!(validate_sample_rate(0).is_err());
+        assert!(validate_sample_rate(1_000).is_err());
+        assert!(validate_sample_rate(1_000_000).is_err());
+        assert!(validate_sample_rate(8_000).is_ok());
+        assert!(validate_sample_rate(44_100).is_ok());
+        assert!(validate_sample_rate(384_000).is_ok());
+        assert!(resample_mono(&[0.0; 16], 0, 44_100).is_err());
+    }
 }

@@ -134,12 +134,55 @@ fn chord_intervals(mode: &str, degree: usize) -> [i32; 3] {
     }
 }
 
+pub const MAX_SECTION_BARS: u32 = 256;
+pub const MAX_TOTAL_BARS: u32 = 1024;
+
+fn midi_program_u7(
+    by_id: &HashMap<&str, &InstrumentDef>,
+    id: &str,
+    default: u8,
+) -> Result<u7, String> {
+    let prog = by_id.get(id).map(|i| i.midi_program).unwrap_or(default);
+    if prog > 127 {
+        return Err(format!(
+            "invalid midi_program {prog} for instrument '{id}' (must be 0..=127)"
+        ));
+    }
+    Ok(u7::new(prog))
+}
+
 pub fn compose_from_intent(
     catalog: &InstrumentsCatalog,
     intent: &IntentSpec,
 ) -> Result<(Vec<u8>, Vec<Moment>), String> {
     if intent.sections.is_empty() {
         return Err("intent spec must define at least one section".into());
+    }
+    for inst in &catalog.instruments {
+        if inst.midi_program > 127 {
+            return Err(format!(
+                "invalid midi_program {} for instrument '{}' (must be 0..=127)",
+                inst.midi_program, inst.id
+            ));
+        }
+    }
+    let mut total_bars: u32 = 0;
+    for sec in &intent.sections {
+        let bars = sec.bars.max(1);
+        if bars > MAX_SECTION_BARS {
+            return Err(format!(
+                "section '{}' has {} bars, exceeding per-section limit ({MAX_SECTION_BARS})",
+                sec.name, bars
+            ));
+        }
+        total_bars = total_bars
+            .checked_add(bars)
+            .ok_or_else(|| format!("total bars overflow in section '{}'", sec.name))?;
+        if total_bars > MAX_TOTAL_BARS {
+            return Err(format!(
+                "total bars ({total_bars}) exceeds maximum allowed ({MAX_TOTAL_BARS})"
+            ));
+        }
     }
     let bpm = intent.bpm.clamp(40, 220);
     let us_per_beat = 60_000_000u32 / bpm;
@@ -150,6 +193,10 @@ pub fn compose_from_intent(
         .iter()
         .map(|i| (i.id.as_str(), i))
         .collect();
+
+    let piano_prog = midi_program_u7(&by_id, "piano", 0)?;
+    let bass_prog = midi_program_u7(&by_id, "bass", 38)?;
+    let voice_prog = midi_program_u7(&by_id, "voice", 52)?;
 
     // Track 0: tempo & metadata.
     let tempo_track = events_to_track(vec![(
@@ -163,7 +210,7 @@ pub fn compose_from_intent(
         TrackEventKind::Midi {
             channel: u4::new(0),
             message: MidiMessage::ProgramChange {
-                program: u7::new(by_id.get("piano").map(|i| i.midi_program).unwrap_or(0)),
+                program: piano_prog,
             },
         },
     )];
@@ -172,7 +219,7 @@ pub fn compose_from_intent(
         TrackEventKind::Midi {
             channel: u4::new(1),
             message: MidiMessage::ProgramChange {
-                program: u7::new(by_id.get("bass").map(|i| i.midi_program).unwrap_or(38)),
+                program: bass_prog,
             },
         },
     )];
@@ -181,7 +228,7 @@ pub fn compose_from_intent(
         TrackEventKind::Midi {
             channel: u4::new(2),
             message: MidiMessage::ProgramChange {
-                program: u7::new(by_id.get("voice").map(|i| i.midi_program).unwrap_or(52)),
+                program: voice_prog,
             },
         },
     )];
@@ -663,5 +710,68 @@ mod tests {
     fn regression_cli_rejects_missing_flag_values_without_panicking() {
         assert!(parse_compose_args(&["erza-compose".into(), "--outbox".into()]).is_err());
         assert!(parse_compose_args(&["erza-compose".into(), "--instruments".into()]).is_err());
+    }
+
+    #[test]
+    fn compose_rejects_excessive_bars_and_out_of_range_midi_program() {
+        let inst_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("instruments.json");
+        let catalog: InstrumentsCatalog =
+            serde_json::from_str(&fs::read_to_string(&inst_path).unwrap()).unwrap();
+
+        let huge_bars_intent = IntentSpec {
+            title: "oom-test".into(),
+            target_feeling: "calm".into(),
+            why: "bounds check".into(),
+            bpm: 100,
+            root_midi: 60,
+            mode: "minor".into(),
+            sections: vec![SectionIntent {
+                name: "too-long".into(),
+                bars: 5_000_000,
+                energy: "quiet".into(),
+                instruments: vec!["piano".into()],
+            }],
+        };
+        let err = compose_from_intent(&catalog, &huge_bars_intent).unwrap_err();
+        assert!(err.contains("bars"));
+
+        // Total bars limit across multiple sections
+        let many_sections = IntentSpec {
+            title: "many-sections".into(),
+            target_feeling: "calm".into(),
+            why: "bounds check".into(),
+            bpm: 100,
+            root_midi: 60,
+            mode: "minor".into(),
+            sections: (0..5)
+                .map(|i| SectionIntent {
+                    name: format!("s{i}"),
+                    bars: MAX_SECTION_BARS,
+                    energy: "quiet".into(),
+                    instruments: vec!["piano".into()],
+                })
+                .collect(),
+        };
+        assert!(compose_from_intent(&catalog, &many_sections).is_err());
+
+        // Out-of-range midi_program (>= 128) must return Err, never panic or silently mask.
+        let mut bad_catalog = catalog.clone();
+        bad_catalog.instruments[0].midi_program = 200;
+        let ok_intent = IntentSpec {
+            title: "prog-test".into(),
+            target_feeling: "calm".into(),
+            why: "bounds check".into(),
+            bpm: 100,
+            root_midi: 60,
+            mode: "minor".into(),
+            sections: vec![SectionIntent {
+                name: "intro".into(),
+                bars: 1,
+                energy: "quiet".into(),
+                instruments: vec!["piano".into()],
+            }],
+        };
+        let err = compose_from_intent(&bad_catalog, &ok_intent).unwrap_err();
+        assert!(err.contains("midi_program"));
     }
 }

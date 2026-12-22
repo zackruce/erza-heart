@@ -184,6 +184,30 @@ fn auto_find_cuda_dir() -> Option<PathBuf> {
     None
 }
 
+#[cfg(windows)]
+fn register_windows_dll_dirs(dirs: &[PathBuf]) {
+    use std::os::windows::ffi::OsStrExt;
+    const LOAD_LIBRARY_SEARCH_DEFAULT_DIRS: u32 = 0x0000_1000;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetDefaultDllDirectories(directory_flags: u32) -> i32;
+        fn AddDllDirectory(new_directory: *const u16) -> *mut std::ffi::c_void;
+    }
+    // SAFETY: `SetDefaultDllDirectories` and `AddDllDirectory` are thread-safe
+    // Win32 loader APIs accepting a NUL-terminated UTF-16 directory path.
+    unsafe {
+        let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        for dir in dirs {
+            let wide: Vec<u16> = dir
+                .as_os_str()
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let _ = AddDllDirectory(wide.as_ptr());
+        }
+    }
+}
+
 pub struct OrtContext {
     pub env: Environment,
     pub use_cuda: bool,
@@ -203,23 +227,25 @@ impl OrtContext {
         }
         let abs_lib = std::path::absolute(&lib_path).unwrap_or(lib_path);
 
-        // Ensure `cuda_dir` and `abs_lib`'s directory are on PATH so Windows
-        // resolves CUDA 12 / cuDNN 9 DLLs cleanly for `onnxruntime_providers_cuda.dll`.
-        let mut path_prefixes: Vec<PathBuf> = Vec::new();
-        if let Some(parent) = abs_lib.parent() {
-            path_prefixes.push(parent.to_path_buf());
-        }
-        if let Some(cdir) = cuda_dir.filter(|p| p.is_dir()) {
-            path_prefixes.push(cdir.to_path_buf());
-        }
-        if !path_prefixes.is_empty() {
-            let cur = std::env::var_os("PATH").unwrap_or_default();
-            let mut joined: Vec<PathBuf> = path_prefixes;
-            joined.extend(std::env::split_paths(&cur));
-            if let Ok(new_path) = std::env::join_paths(joined) {
-                unsafe { std::env::set_var("PATH", new_path) };
+        // On Windows, register `abs_lib`'s parent and `cuda_dir` via Win32
+        // `AddDllDirectory` so `onnxruntime_providers_cuda.dll` resolves CUDA 12 /
+        // cuDNN 9 DLLs without mutating process-global `PATH`. On Unix,
+        // `ort::init_from(&abs_lib)` loads the explicit library path directly.
+        #[cfg(windows)]
+        {
+            let mut dll_dirs: Vec<PathBuf> = Vec::new();
+            if let Some(parent) = abs_lib.parent() {
+                dll_dirs.push(parent.to_path_buf());
+            }
+            if let Some(cdir) = cuda_dir.filter(|p| p.is_dir()) {
+                dll_dirs.push(cdir.to_path_buf());
+            }
+            if !dll_dirs.is_empty() {
+                register_windows_dll_dirs(&dll_dirs);
             }
         }
+        #[cfg(not(windows))]
+        let _ = cuda_dir;
 
         // CRITICAL: Call `ort::init_from(&abs_lib)` BEFORE any other `ort::*` call
         // so `ort` binds our staged CUDA-enabled DLL instead of System32/onnxruntime.dll.

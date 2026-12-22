@@ -86,12 +86,58 @@ pub struct SimulationReport {
     pub summary: String,
 }
 
+pub const MAX_SIM_HORIZON_S: f64 = 31_536_000.0;
+pub const MAX_SIM_STEPS: usize = 256;
+pub const MAX_SIM_GAP_S: f64 = 31_536_000.0;
+
+pub fn validate_horizon_s(horizon_s: f64) -> Result<f64, String> {
+    if !horizon_s.is_finite() || horizon_s < 0.0 || horizon_s > MAX_SIM_HORIZON_S {
+        return Err(format!(
+            "horizon_s must be finite and within 0..={MAX_SIM_HORIZON_S} seconds (got {horizon_s})"
+        ));
+    }
+    Ok(horizon_s)
+}
+
+pub fn validate_steps(steps: &[SimStepInput]) -> Result<(), String> {
+    if steps.len() > MAX_SIM_STEPS {
+        return Err(format!(
+            "simulation step count {} exceeds maximum allowed ({MAX_SIM_STEPS})",
+            steps.len()
+        ));
+    }
+    for (idx, step) in steps.iter().enumerate() {
+        if !step.gap_s.is_finite() || step.gap_s < 0.0 || step.gap_s > MAX_SIM_GAP_S {
+            return Err(format!(
+                "step {} gap_s must be finite and within 0..={MAX_SIM_GAP_S} seconds (got {})",
+                idx + 1,
+                step.gap_s
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn round2(v: f64) -> f64 {
-    (v * 100.0).round() / 100.0
+    if !v.is_finite() {
+        return 0.0;
+    }
+    let scaled = v * 100.0;
+    if !scaled.is_finite() {
+        return v;
+    }
+    scaled.round() / 100.0
 }
 
 fn round3(v: f64) -> f64 {
-    (v * 1000.0).round() / 1000.0
+    if !v.is_finite() {
+        return 0.0;
+    }
+    let scaled = v * 1000.0;
+    if !scaled.is_finite() {
+        return v;
+    }
+    scaled.round() / 1000.0
 }
 
 fn top_dials(d: &Dials, limit: usize) -> Vec<(String, f64)> {
@@ -114,6 +160,11 @@ pub fn parse_seq_spec(spec: &str) -> Result<Vec<SimStepInput>, String> {
         if item.is_empty() {
             continue;
         }
+        if out.len() >= MAX_SIM_STEPS {
+            return Err(format!(
+                "simulation sequence exceeds maximum allowed steps ({MAX_SIM_STEPS})"
+            ));
+        }
         let mut parts = item.split(':');
         let stim = parts.next().unwrap_or("").trim();
         if stim.is_empty() {
@@ -126,8 +177,10 @@ pub fn parse_seq_spec(spec: &str) -> Result<Vec<SimStepInput>, String> {
                 .map_err(|_| format!("invalid gap_s '{g}' in '{item}'"))?,
             _ => 0.0,
         };
-        if !gap_s.is_finite() || gap_s < 0.0 {
-            return Err(format!("gap_s must be finite and >= 0 in '{item}'"));
+        if !gap_s.is_finite() || gap_s < 0.0 || gap_s > MAX_SIM_GAP_S {
+            return Err(format!(
+                "gap_s must be finite and within 0..={MAX_SIM_GAP_S} in '{item}'"
+            ));
         }
         let source = parts
             .next()
@@ -154,6 +207,11 @@ pub fn steps_from_jsonl(text: &str) -> Result<Vec<SimStepInput>, String> {
         let line = raw_line.trim();
         if line.is_empty() {
             continue;
+        }
+        if steps.len() >= MAX_SIM_STEPS {
+            return Err(format!(
+                "simulation JSONL exceeds maximum allowed steps ({MAX_SIM_STEPS})"
+            ));
         }
         let pm = Moment::parse_json(line)
             .map_err(|e| format!("line {} invalid moment JSON: {e}", idx + 1))?;
@@ -234,7 +292,12 @@ pub fn run_simulation(
     let mut peak_imbalance = 0.0f64;
     let mut peak_racing = 0.0f64;
     let mut peak_dilation = state.current_dilation();
-    let mut results = Vec::with_capacity(steps_in.len());
+    let bounded_steps = if steps_in.len() > MAX_SIM_STEPS {
+        &steps_in[..MAX_SIM_STEPS]
+    } else {
+        steps_in
+    };
+    let mut results = Vec::with_capacity(bounded_steps.len());
 
     let ts_anchor = if base_ts.is_finite() && base_ts > 0.0 {
         base_ts
@@ -242,9 +305,9 @@ pub fn run_simulation(
         state.last_tick_ts.unwrap_or(1_700_000_000.0)
     };
 
-    for (idx, step) in steps_in.iter().enumerate() {
+    for (idx, step) in bounded_steps.iter().enumerate() {
         let gap = if step.gap_s.is_finite() && step.gap_s > 0.0 {
-            step.gap_s
+            step.gap_s.min(MAX_SIM_GAP_S)
         } else {
             0.0
         };
@@ -357,7 +420,7 @@ pub fn run_simulation(
     }
 
     let safe_horizon = if horizon_s.is_finite() && horizon_s > 0.0 {
-        horizon_s
+        horizon_s.min(MAX_SIM_HORIZON_S)
     } else {
         0.0
     };
@@ -533,5 +596,50 @@ mod tests {
             1_700_000_000.0,
         );
         assert!(rep.final_resting || rep.dial_deltas.iter().any(|d| d.dial == "tension" && d.delta < -0.5));
+    }
+
+    #[test]
+    fn simulation_bounds_reject_extreme_horizon_steps_and_never_emit_null() {
+        assert!(validate_horizon_s(1e308).is_err());
+        assert!(validate_horizon_s(-1.0).is_err());
+        assert!(validate_horizon_s(f64::NAN).is_err());
+        assert!(validate_horizon_s(f64::INFINITY).is_err());
+        assert!(validate_horizon_s(MAX_SIM_HORIZON_S).is_ok());
+
+        let too_many = vec!["buildup_tension:1"; MAX_SIM_STEPS + 1].join(",");
+        assert!(parse_seq_spec(&too_many).is_err());
+        assert!(parse_seq_spec("buildup_tension:1e308").is_err());
+
+        // round2/round3 never produce non-finite numbers
+        assert!(round2(f64::INFINITY).is_finite());
+        assert!(round2(f64::NAN).is_finite());
+        assert!(round2(1e308).is_finite());
+        assert!(round3(1e308).is_finite());
+
+        // Even direct run_simulation with extreme horizon_s clamps and serializes cleanly without null
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (params, _) = Params::load_checked(dir);
+        let profs = profiles::load_profiles(dir);
+        let sigs = signatures::load_signatures(dir);
+        let (b_cfg, _) = BruiseConfig::load_checked(dir);
+        let state = HeartState::new(&params);
+        let rep = run_simulation(
+            &state,
+            &params,
+            &profs,
+            &sigs,
+            &ExpectModel::default(),
+            &b_cfg,
+            &BruiseStore::default(),
+            &AffinityStore::default(),
+            None,
+            &[],
+            1e308,
+            1_700_000_000.0,
+        );
+        let val = serde_json::to_value(&rep).unwrap();
+        assert!(val["horizon_s"].is_number());
+        assert!(val["total_elapsed_s"].is_number());
+        assert!((rep.horizon_s - MAX_SIM_HORIZON_S).abs() < 1e-6);
     }
 }

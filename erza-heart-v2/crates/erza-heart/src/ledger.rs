@@ -89,13 +89,13 @@ pub struct DaemonLock {
     path: PathBuf,
 }
 
-fn parse_lock_pid(text: &str) -> Option<u32> {
+pub(crate) fn parse_lock_pid(text: &str) -> Option<u32> {
     text.trim()
         .strip_prefix("pid=")
         .and_then(|s| s.trim().parse::<u32>().ok())
 }
 
-fn is_pid_alive(pid: u32) -> bool {
+pub(crate) fn is_pid_alive(pid: u32) -> bool {
     if pid == 0 {
         return false;
     }
@@ -221,14 +221,22 @@ pub fn save_snapshot(dir: &Path, s: &HeartState) -> io::Result<()> {
     }
 
     let path = dir.join("state.json");
-    let tmp = dir.join("state.json.tmp");
+    let tmp = crate::outbox::unique_temp_path(&path);
     let bak = dir.join("state.json.bak");
 
-    {
-        let mut f = File::create(&tmp)?;
+    let write_res: io::Result<()> = (|| {
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         f.write_all(payload.as_bytes())?;
         f.flush()?;
         f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
     }
 
     if path.exists() {
@@ -240,13 +248,18 @@ pub fn save_snapshot(dir: &Path, s: &HeartState) -> io::Result<()> {
         {
             if path.exists() {
                 let _ = fs::remove_file(&path);
-                fs::rename(&tmp, &path)?;
+                if let Err(err2) = fs::rename(&tmp, &path) {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(err2);
+                }
             } else {
+                let _ = fs::remove_file(&tmp);
                 return Err(err);
             }
         }
         #[cfg(not(windows))]
         {
+            let _ = fs::remove_file(&tmp);
             return Err(err);
         }
     }
@@ -397,11 +410,14 @@ pub fn rotate_log_if_needed(
         }
     }
 
-    // 3. Write trimmed tail to temp file, fsync, and replace active file.
-    let tmp = dir.join(format!("{filename}.compact.tmp"));
+    // 3. Write trimmed tail to a unique temp file, fsync, and replace active file.
+    let tmp = crate::outbox::unique_temp_path(&path);
     let mut new_bytes = 0u64;
-    {
-        let mut f = File::create(&tmp)?;
+    let write_res: io::Result<()> = (|| {
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         for line in &tail {
             f.write_all(line.as_bytes())?;
             f.write_all(b"\n")?;
@@ -409,6 +425,11 @@ pub fn rotate_log_if_needed(
         }
         f.flush()?;
         f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
     }
 
     if let Err(err) = fs::rename(&tmp, &path) {
@@ -416,13 +437,18 @@ pub fn rotate_log_if_needed(
         {
             if path.exists() {
                 let _ = fs::remove_file(&path);
-                fs::rename(&tmp, &path)?;
+                if let Err(err2) = fs::rename(&tmp, &path) {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(err2);
+                }
             } else {
+                let _ = fs::remove_file(&tmp);
                 return Err(err);
             }
         }
         #[cfg(not(windows))]
         {
+            let _ = fs::remove_file(&tmp);
             return Err(err);
         }
     }
@@ -454,6 +480,9 @@ pub fn compact_data_dir(
         if let Some(rep) = rotate_log_if_needed(dir, name, max_bytes, keep_tail_lines)? {
             reports.push(rep);
         }
+    }
+    if let Some(rep) = crate::chapters::compact_chapters_if_needed(dir, max_bytes)? {
+        reports.push(rep);
     }
     Ok(reports)
 }
