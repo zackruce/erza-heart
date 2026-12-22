@@ -16,6 +16,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 import pedalboard
 
 from .meters import GENRE_TARGETS, compute_lufs_and_short_term
+from .security import apply_plugin_params
 
 
 def ensure_stereo(audio: np.ndarray) -> np.ndarray:
@@ -279,9 +280,7 @@ def apply_track_fx(
             try:
                 plugin = pool.load_fx(fx_name)
                 if isinstance(fx_spec, dict) and fx_spec.get("params"):
-                    for k, v in fx_spec["params"].items():
-                        if hasattr(plugin, k):
-                            setattr(plugin, k, v)
+                    apply_plugin_params(plugin, fx_spec["params"], plugin_name=fx_name)
                 wet = np.asarray(plugin(out, sr), dtype=np.float32)
                 mix_amt = float(fx_spec.get("mix", 1.0)) if isinstance(fx_spec, dict) else 1.0
                 out = (out * (1.0 - mix_amt) + wet * mix_amt).astype(np.float32)
@@ -549,9 +548,7 @@ def master_bus(
             try:
                 plugin = pool.load_fx(fx_name)
                 if isinstance(fx_spec, dict) and fx_spec.get("params"):
-                    for k, v in fx_spec["params"].items():
-                        if hasattr(plugin, k):
-                            setattr(plugin, k, v)
+                    apply_plugin_params(plugin, fx_spec["params"], plugin_name=fx_name)
                 out = np.asarray(plugin(out, sr), dtype=np.float32)
             except FileNotFoundError as exc:
                 print(f"  [master-fx-warn] {exc} (skipping)", flush=True)

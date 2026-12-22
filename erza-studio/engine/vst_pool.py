@@ -23,6 +23,13 @@ import mido
 import numpy as np
 import pedalboard
 
+from .security import (
+    PathContainmentError,
+    apply_plugin_params,
+    ensure_within_roots,
+    validate_untrusted_relpath,
+)
+
 STUDIO_DIR = Path(__file__).resolve().parent.parent
 INSTRUMENTS_DIR = STUDIO_DIR / "instruments"
 LOCAL_VST3_DIR = STUDIO_DIR / "vst3"
@@ -272,38 +279,61 @@ def _get_surge_index() -> list[tuple[str, str, Path]]:
             if not root.exists():
                 continue
             for p in root.rglob("*.fxp"):
+                try:
+                    resolved = ensure_within_roots(p, (root,), label="surge patch")
+                except (PathContainmentError, FileNotFoundError):
+                    continue
+                if not resolved.is_file():
+                    continue
                 rel = str(p.relative_to(root)).replace("\\", "/").lower()
-                idx.append((rel, p.stem.lower(), p))
+                idx.append((rel, p.stem.lower(), resolved))
         _SURGE_INDEX = idx
     return _SURGE_INDEX
 
 
 def resolve_surge_patch(spec: str) -> Path:
-    """Resolve 'surge:Pads/Bell Pad', 'Pads/Bell Pad.fxp', or fuzzy patch name."""
+    """Resolve 'surge:Pads/Bell Pad', 'Pads/Bell Pad.fxp', or fuzzy patch name within Surge roots."""
     raw = spec.strip()
     if raw.lower().startswith("surge:"):
         raw = raw[6:].strip()
-    direct = Path(raw)
-    if direct.is_file():
-        return direct
+    rel_path = validate_untrusted_relpath(raw, label="surge patch")
+    rel_str = rel_path.as_posix()
+
     for root in (SURGE_PATCHES_ROOT, SURGE_3RDPARTY_ROOT):
         if root.exists():
-            for candidate in (root / raw, root / f"{raw}.fxp"):
-                if candidate.is_file():
-                    return candidate
-    needle = raw.lower().removesuffix(".fxp")
+            for candidate in (root / rel_path, root / f"{rel_str}.fxp"):
+                resolved = ensure_within_roots(
+                    candidate, (root,), label="surge patch", allow_nonexistent=True
+                )
+                if resolved.is_file():
+                    return resolved
+
+    needle = rel_str.lower().removesuffix(".fxp")
     matches: list[Path] = []
     for rel, base, p in _get_surge_index():
         if rel == needle or rel == f"{needle}.fxp" or base == needle:
-            return p
+            return ensure_within_roots(p, (SURGE_PATCHES_ROOT, SURGE_3RDPARTY_ROOT), label="surge patch")
         if needle in rel:
             matches.append(p)
     if matches:
         matches.sort(key=lambda x: len(str(x)))
-        return matches[0]
+        return ensure_within_roots(
+            matches[0], (SURGE_PATCHES_ROOT, SURGE_3RDPARTY_ROOT), label="surge patch"
+        )
     raise FileNotFoundError(
         f"Surge XT patch {spec!r} not found under {SURGE_PATCHES_ROOT} or {SURGE_3RDPARTY_ROOT}"
     )
+
+
+def resolve_sfz_path(spec: str) -> Path:
+    """Resolve a relative .sfz instrument path strictly inside INSTRUMENTS_DIR."""
+    rel_path = validate_untrusted_relpath(spec, label="sfz instrument")
+    resolved = ensure_within_roots(
+        INSTRUMENTS_DIR / rel_path, (INSTRUMENTS_DIR,), label="sfz instrument", allow_nonexistent=True
+    )
+    if not resolved.is_file():
+        raise FileNotFoundError(f"SFZ file not found under {INSTRUMENTS_DIR}: {spec!r}")
+    return resolved
 
 
 def discover_vst3_plugins(refresh: bool = False) -> dict[str, Path]:
@@ -319,31 +349,47 @@ def discover_vst3_plugins(refresh: bool = False) -> dict[str, Path]:
         if not root.exists():
             continue
         for entry in root.rglob("*.vst3"):
+            candidate: Path | None = None
             if entry.is_file():
-                found[entry.stem.lower()] = entry
+                candidate = entry
             elif entry.is_dir():
                 inner = entry / "Contents" / "x86_64-win" / entry.name
                 if inner.is_file():
-                    found[entry.stem.lower()] = inner
+                    candidate = inner
+            if candidate is None:
+                continue
+            try:
+                resolved = ensure_within_roots(candidate, (root,), label="VST3 plugin")
+            except (PathContainmentError, FileNotFoundError):
+                continue
+            if resolved.is_file():
+                found[entry.stem.lower()] = resolved
     _VST3_CACHE = found
     return dict(found)
 
 
 def resolve_vst3_fx(name_or_path: str) -> Path:
-    p = Path(name_or_path)
-    if p.is_file():
-        return p
-    if p.is_dir():
-        inner = p / "Contents" / "x86_64-win" / p.name
-        if inner.is_file():
-            return inner
+    """Resolve a VST3 FX plugin strictly from discovered plugins under LOCAL_VST3_DIR / SYSTEM_VST3_DIR."""
+    if not isinstance(name_or_path, str):
+        raise PathContainmentError("Invalid VST3 plugin spec: expected string plugin name")
+    raw = name_or_path.strip()
+    if not raw:
+        raise PathContainmentError("Invalid VST3 plugin spec: name must not be empty")
+    if "\x00" in raw or "/" in raw or "\\" in raw or ".." in raw or ":" in raw:
+        raise PathContainmentError(
+            f"Blocked VST3 plugin path {name_or_path!r}: arbitrary paths are not allowed; "
+            "reference an installed plugin by name under LOCAL_VST3_DIR or SYSTEM_VST3_DIR"
+        )
+
     plugins = discover_vst3_plugins()
-    needle = name_or_path.strip().lower().removesuffix(".vst3")
+    needle = raw.lower().removesuffix(".vst3")
     if needle in plugins:
-        return plugins[needle]
+        return ensure_within_roots(
+            plugins[needle], (LOCAL_VST3_DIR, SYSTEM_VST3_DIR), label="VST3 plugin"
+        )
     for k, v in plugins.items():
         if needle in k:
-            return v
+            return ensure_within_roots(v, (LOCAL_VST3_DIR, SYSTEM_VST3_DIR), label="VST3 plugin")
     raise FileNotFoundError(
         f"VST3 FX plugin {name_or_path!r} not installed. Discovered: {sorted(plugins)}"
     )
@@ -406,9 +452,10 @@ class StudioEnginePool:
         return self._surge
 
     def load_fx(self, name_or_path: str):
-        key = name_or_path.strip().lower()
+        plugin_path = resolve_vst3_fx(name_or_path)
+        key = str(plugin_path)
         if key not in self._fx_cache:
-            self._fx_cache[key] = pedalboard.load_plugin(str(resolve_vst3_fx(name_or_path)))
+            self._fx_cache[key] = pedalboard.load_plugin(key)
         plugin = self._fx_cache[key]
         plugin.reset()
         return plugin
@@ -416,6 +463,7 @@ class StudioEnginePool:
     def render_sfz(
         self, sfz_path: Path, msgs: list[mido.Message], duration_s: float
     ) -> np.ndarray:
+        sfz_path = ensure_within_roots(sfz_path, (INSTRUMENTS_DIR,), label="sfz instrument")
         if not sfz_path.is_file():
             raise FileNotFoundError(f"SFZ file not found: {sfz_path}")
         sf = self._ensure_sforzando()
@@ -457,9 +505,7 @@ class StudioEnginePool:
             # Warm up audio thread so Surge XT commits the new patch before note_on
             _ = sg([], duration=0.25, sample_rate=SAMPLE_RATE, reset=False)
         if param_overrides:
-            for k, v in param_overrides.items():
-                if hasattr(sg, k):
-                    setattr(sg, k, v)
+            apply_plugin_params(sg, param_overrides, plugin_name="Surge XT")
         return np.asarray(
             sg(msgs, duration=duration_s, sample_rate=SAMPLE_RATE, reset=False), dtype=np.float32
         )

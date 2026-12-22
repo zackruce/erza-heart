@@ -50,6 +50,7 @@ from engine.mixer import (
     master_bus,
 )
 from engine.sampler import list_samples, render_sample_track
+from engine.security import ensure_within_roots, validate_untrusted_relpath
 from engine.vocal_booth import VOICES_REGISTRY, get_vocal_booth_status, load_voices_registry, render_vocal_track
 from engine.vst_pool import (
     DRUM_NAME_MAP,
@@ -59,6 +60,7 @@ from engine.vst_pool import (
     SURGE_PATCHES_ROOT,
     StudioEnginePool,
     discover_vst3_plugins,
+    resolve_sfz_path,
     resolve_surge_patch,
 )
 
@@ -527,7 +529,8 @@ def produce_score_dict(
                 print(f"  [skip] {name} (0 notes)", flush=True)
                 continue
             piece_end_s = max(piece_end_s, tr_end)
-            planned.append((tr, name, inst_spec, "sfz", int(tr.get("gm_program", 0)), is_d, Path(inst_spec), pb_msgs, midi_events))
+            sfz_path = resolve_sfz_path(inst_spec)
+            planned.append((tr, name, inst_spec, "sfz", int(tr.get("gm_program", 0)), is_d, sfz_path, pb_msgs, midi_events))
         else:
             if low not in SFZ_INSTRUMENTS:
                 raise ValueError(
@@ -773,11 +776,22 @@ def run_mirror_hum(
     if sandbox_heart and HEART_EXE.is_file():
         m = re.search(r"manifest:\s*(.+)", res.stdout)
         if m:
-            mpath = Path(m.group(1).strip())
+            raw_mpath = m.group(1).strip()
+            mpath = Path(raw_mpath)
             if not mpath.is_absolute():
                 mpath = HEART_V2_DIR / mpath
+            mpath = ensure_within_roots(mpath, (HEART_V2_DIR,), label="mirror manifest")
             manifest = json.loads(mpath.read_text(encoding="utf-8"))
-            moments_abs = HEART_V2_DIR / "outbox" / manifest["files"][0]["filename"]
+            files = manifest.get("files") or []
+            if not files or "filename" not in files[0]:
+                raise ValueError(f"Mirror manifest {mpath} missing files[0].filename")
+            rel_filename = validate_untrusted_relpath(
+                str(files[0]["filename"]), label="mirror manifest filename"
+            )
+            outbox_dir = HEART_V2_DIR / "outbox"
+            moments_abs = ensure_within_roots(
+                outbox_dir / rel_filename, (outbox_dir,), label="mirror moments"
+            )
             print(f"=== Sandbox Heart Walk ({label}) ===", flush=True)
             hres = subprocess.run(
                 [str(HEART_EXE), "--data-dir", str(HEART_V2_DIR / "crates" / "erza-heart"), "feed", str(moments_abs), label],
@@ -913,17 +927,25 @@ def cmd_export_release(project_or_render: Path, make_mp3: bool) -> None:
         raise FileNotFoundError(f"Rendered folder not found for {project_or_render}")
 
     report_path = cand / "render_report.json"
-    slug = json.loads(report_path.read_text(encoding="utf-8")).get("slug", cand.name) if report_path.is_file() else cand.name
-    bundle = EXPORTS_DIR / slug
+    raw_slug = json.loads(report_path.read_text(encoding="utf-8")).get("slug", cand.name) if report_path.is_file() else cand.name
+    slug = slugify(str(raw_slug))
+    EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    bundle = ensure_within_roots(
+        EXPORTS_DIR / slug, (EXPORTS_DIR,), label="export bundle", allow_nonexistent=True
+    )
     bundle.mkdir(parents=True, exist_ok=True)
 
     copied = []
     for f in cand.iterdir():
         if f.is_file() and f.suffix.lower() in {".wav", ".mp3", ".mid", ".json", ".jsonl", ".md"}:
-            shutil.copy2(f, bundle / f.name)
+            src = ensure_within_roots(f, (cand,), label="release artifact")
+            dst = ensure_within_roots(bundle / f.name, (bundle,), label="export file", allow_nonexistent=True)
+            shutil.copy2(src, dst)
             copied.append(f.name)
     if (cand / "stems").is_dir():
-        shutil.copytree(cand / "stems", bundle / "stems", dirs_exist_ok=True)
+        src_stems = ensure_within_roots(cand / "stems", (cand,), label="stems directory")
+        dst_stems = ensure_within_roots(bundle / "stems", (bundle,), label="export stems", allow_nonexistent=True)
+        shutil.copytree(src_stems, dst_stems, dirs_exist_ok=True)
         copied.append("stems/")
     if make_mp3:
         wav = bundle / f"{slug}.wav"
