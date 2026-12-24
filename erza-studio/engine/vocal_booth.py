@@ -24,6 +24,8 @@ import numpy as np
 import pedalboard
 import soundfile as sf
 
+from .security import ensure_within_roots, validate_untrusted_relpath
+
 STUDIO_DIR = Path(__file__).resolve().parent.parent
 VOICES_DIR = STUDIO_DIR / "voices"
 VOICES_REGISTRY = VOICES_DIR / "voices.json"
@@ -71,6 +73,23 @@ def get_vocal_booth_status() -> dict[str, Any]:
     }
 
 
+def _resolve_voice_file(raw_path: str | Path, *, label: str) -> Path:
+    """Resolve a voice asset path strictly inside VOICES_DIR."""
+    if isinstance(raw_path, Path):
+        cand = raw_path if raw_path.is_absolute() else (VOICES_DIR / raw_path)
+    else:
+        text = str(raw_path).strip()
+        if not text:
+            raise ValueError(f"Empty {label} path")
+        p = Path(text)
+        if p.is_absolute():
+            cand = p
+        else:
+            rel = validate_untrusted_relpath(text, label=label)
+            cand = VOICES_DIR / rel
+    return ensure_within_roots(cand, (VOICES_DIR,), label=label, allow_nonexistent=True)
+
+
 def resolve_voice_entry(spec: str) -> dict[str, Any] | None:
     """Resolve 'erza-voice' (active voice) or 'voice:<name>' to a registry entry."""
     registry = load_voices_registry()
@@ -83,13 +102,17 @@ def resolve_voice_entry(spec: str) -> dict[str, Any] | None:
             name = active.lower()
         else:
             for cand in (VOICES_DIR / "erza-ref.wav", VOICES_DIR / "erza.wav"):
-                if cand.is_file():
-                    return {"name": cand.stem, "ref_wav": str(cand)}
+                resolved = ensure_within_roots(cand, (VOICES_DIR,), label="voice", allow_nonexistent=True)
+                if resolved.is_file():
+                    return {"name": resolved.stem, "ref_wav": str(resolved)}
             return None
     for v in registry.get("voices", []):
         if str(v.get("name", "")).lower() == name:
             return v
-    direct = VOICES_DIR / f"{name}.wav"
+    rel_name = validate_untrusted_relpath(name, label="voice")
+    direct = ensure_within_roots(
+        VOICES_DIR / f"{rel_name.as_posix()}.wav", (VOICES_DIR,), label="voice", allow_nonexistent=True
+    )
     if direct.is_file():
         return {"name": direct.stem, "ref_wav": str(direct)}
     return None
@@ -99,14 +122,33 @@ def resolve_voice_ref(spec: str) -> Path | None:
     """Resolve 'erza-voice' or 'voice:<name>' to a reference WAV in voices/."""
     entry = resolve_voice_entry(spec)
     if entry is not None:
-        raw_ref = Path(str(entry.get("ref_wav", "")))
-        ref = raw_ref if raw_ref.is_absolute() else (VOICES_DIR / raw_ref)
+        raw_ref_val = str(entry.get("ref_wav", "")).strip()
+        if not raw_ref_val:
+            return None
+        ref = _resolve_voice_file(raw_ref_val, label="voice ref_wav")
         if ref.is_file():
             return ref
-        direct = VOICES_DIR / f"{ref.stem}.wav"
+        direct = ensure_within_roots(
+            VOICES_DIR / f"{ref.stem}.wav", (VOICES_DIR,), label="voice ref_wav", allow_nonexistent=True
+        )
         if direct.is_file():
             return direct
     return None
+
+
+def resolve_voice_prompt_meta(voice_entry: dict[str, Any], ref_wav: Path) -> Path | None:
+    """Resolve optional prompt_meta JSON strictly inside VOICES_DIR."""
+    raw_meta = voice_entry.get("prompt_meta")
+    if raw_meta:
+        resolved_meta = _resolve_voice_file(str(raw_meta), label="voice prompt_meta")
+        return resolved_meta if resolved_meta.is_file() else None
+    cand_meta = ensure_within_roots(
+        ref_wav.with_name(ref_wav.stem + ".meta.json"),
+        (VOICES_DIR,),
+        label="voice prompt_meta",
+        allow_nonexistent=True,
+    )
+    return cand_meta if cand_meta.is_file() else None
 
 
 def synthesize_breath(dur_s: float, intensity: float, sr: int, seed: int = 42) -> np.ndarray:
@@ -192,11 +234,8 @@ def render_vocal_track(
 
     if not guide_fallback and status["installed"] and ref_wav is not None:
         voice_entry = resolve_voice_entry(inst_spec) or {}
-        raw_meta = voice_entry.get("prompt_meta")
-        prompt_meta = str(Path(raw_meta) if Path(raw_meta).is_absolute() else (VOICES_DIR / raw_meta)) if raw_meta else None
-        if not prompt_meta:
-            cand_meta = ref_wav.with_name(ref_wav.stem + ".meta.json")
-            prompt_meta = str(cand_meta) if cand_meta.is_file() else None
+        prompt_meta_path = resolve_voice_prompt_meta(voice_entry, ref_wav)
+        prompt_meta = str(prompt_meta_path) if prompt_meta_path is not None else None
         with tempfile.TemporaryDirectory(prefix="erza_vocal_") as td:
             td_path = Path(td)
             vscore_path = td_path / "vocal_score.json"

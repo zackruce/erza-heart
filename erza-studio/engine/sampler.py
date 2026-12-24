@@ -14,6 +14,8 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 
+from .security import PathContainmentError, ensure_within_roots, validate_untrusted_relpath
+
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
 AUDIO_EXTS = {".wav", ".flac", ".ogg", ".aiff", ".aif"}
 
@@ -23,10 +25,16 @@ def list_samples() -> list[dict[str, str]]:
         return []
     out = []
     for p in sorted(SAMPLES_DIR.rglob("*")):
-        if p.is_file() and p.suffix.lower() in AUDIO_EXTS:
+        if p.suffix.lower() not in AUDIO_EXTS:
+            continue
+        try:
+            resolved = ensure_within_roots(p, (SAMPLES_DIR,), label="sample")
+        except (PathContainmentError, FileNotFoundError):
+            continue
+        if resolved.is_file():
             rel = str(p.relative_to(SAMPLES_DIR)).replace("\\", "/")
             cat = p.parent.name if p.parent != SAMPLES_DIR else "root"
-            out.append({"name": p.stem, "category": cat, "rel_path": rel, "path": str(p)})
+            out.append({"name": p.stem, "category": cat, "rel_path": rel, "path": str(resolved)})
     return out
 
 
@@ -34,26 +42,34 @@ def resolve_sample_path(spec: str) -> Path:
     raw = spec.strip()
     if raw.lower().startswith("sample:"):
         raw = raw[7:].strip()
-    direct = Path(raw)
-    if direct.is_file():
-        return direct
+    rel_path = validate_untrusted_relpath(raw, label="sample")
+    rel_str = rel_path.as_posix()
+
     for ext in ("", ".wav", ".flac", ".ogg"):
-        cand = SAMPLES_DIR / f"{raw}{ext}"
-        if cand.is_file():
-            return cand
-    needle = raw.lower()
+        cand = SAMPLES_DIR / f"{rel_str}{ext}"
+        resolved = ensure_within_roots(cand, (SAMPLES_DIR,), label="sample", allow_nonexistent=True)
+        if resolved.is_file():
+            return resolved
+
+    needle = rel_str.lower()
     matches: list[Path] = []
     if SAMPLES_DIR.exists():
         for p in SAMPLES_DIR.rglob("*"):
-            if p.is_file() and p.suffix.lower() in AUDIO_EXTS:
+            if p.suffix.lower() not in AUDIO_EXTS:
+                continue
+            try:
+                resolved = ensure_within_roots(p, (SAMPLES_DIR,), label="sample")
+            except (PathContainmentError, FileNotFoundError):
+                continue
+            if resolved.is_file():
                 rel = str(p.relative_to(SAMPLES_DIR)).replace("\\", "/").lower()
                 if rel == needle or p.stem.lower() == needle:
-                    return p
+                    return resolved
                 if needle in rel:
-                    matches.append(p)
+                    matches.append(resolved)
     if matches:
         matches.sort(key=lambda x: len(str(x)))
-        return matches[0]
+        return ensure_within_roots(matches[0], (SAMPLES_DIR,), label="sample")
     raise FileNotFoundError(f"One-shot sample {spec!r} not found under {SAMPLES_DIR}")
 
 
