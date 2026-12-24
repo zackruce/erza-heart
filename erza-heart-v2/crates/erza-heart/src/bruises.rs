@@ -7,10 +7,12 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::ledger::RotateReport;
 use crate::moment::Moment;
 use crate::outbox::atomic_write_bytes;
 
@@ -53,7 +55,8 @@ impl BruiseConfig {
         if !self.max_tenderness.is_finite() || !(0.05..=1.0).contains(&self.max_tenderness) {
             return Err(format!("invalid max_tenderness: {}", self.max_tenderness));
         }
-        if !self.min_mark.is_finite() || self.min_mark < 0.0 || self.min_mark > self.max_tenderness {
+        if !self.min_mark.is_finite() || self.min_mark < 0.0 || self.min_mark > self.max_tenderness
+        {
             return Err(format!(
                 "invalid min_mark: {} (must be in 0.0..=max_tenderness)",
                 self.min_mark
@@ -139,12 +142,24 @@ impl BruiseStore {
     pub fn load(dir: &Path) -> Self {
         let mut by_pattern = HashMap::new();
         let path = dir.join("bruises.jsonl");
-        if let Ok(text) = fs::read_to_string(path) {
-            for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                if let Ok(ev) = serde_json::from_str::<BruiseEvent>(line) {
-                    by_pattern.insert(ev.bruise.pattern.clone(), ev.bruise);
-                } else if let Ok(b) = serde_json::from_str::<Bruise>(line) {
-                    by_pattern.insert(b.pattern.clone(), b);
+        if let Ok(file) = File::open(path) {
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        let trimmed = line.trim();
+                        if trimmed.is_empty() {
+                            continue;
+                        }
+                        if let Ok(ev) = serde_json::from_str::<BruiseEvent>(trimmed) {
+                            by_pattern.insert(ev.bruise.pattern.clone(), ev.bruise);
+                        } else if let Ok(b) = serde_json::from_str::<Bruise>(trimmed) {
+                            by_pattern.insert(b.pattern.clone(), b);
+                        }
+                    }
                 }
             }
         }
@@ -311,12 +326,112 @@ pub fn revisit_fade(
     Ok(Some(ev.bruise))
 }
 
+/// Semantically compact `bruises.jsonl` when it exceeds `max_bytes`:
+/// archives the full raw log to `dir/archive/` first, then atomically rewrites
+/// one canonical `BruiseEvent` per active pattern from `BruiseStore` so older
+/// untouched bruises are never lost.
+pub fn compact_bruises_if_needed(dir: &Path, max_bytes: u64) -> io::Result<Option<RotateReport>> {
+    let path = dir.join("bruises.jsonl");
+    let meta = match fs::metadata(&path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let original_bytes = meta.len();
+    if original_bytes <= max_bytes {
+        return Ok(None);
+    }
+
+    let archive_dir = dir.join("archive");
+    fs::create_dir_all(&archive_dir)?;
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut archive_path = archive_dir.join(format!("bruises-{ts}.jsonl"));
+    let mut seq = 1u32;
+    while archive_path.exists() {
+        archive_path = archive_dir.join(format!("bruises-{ts}-{seq}.jsonl"));
+        seq += 1;
+    }
+
+    // 1. Archive full bruises.jsonl durably before modifying.
+    fs::copy(&path, &archive_path)?;
+
+    // 2. Load canonical active bruises (one per pattern).
+    let active = BruiseStore::load(dir).sorted_list();
+
+    // 3. Write one canonical event per active bruise to a unique temp file.
+    let tmp = crate::outbox::unique_temp_path(&path);
+    let mut new_bytes = 0u64;
+    let kept_lines = active.len();
+    let write_res: io::Result<()> = (|| {
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        for b in active {
+            let ev = BruiseEvent {
+                ts: b.last_touched_ts,
+                action: "compacted".into(),
+                bruise: b,
+            };
+            let line = serde_json::to_string(&ev).map_err(|e| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("bruise compact serialize: {e}"),
+                )
+            })?;
+            f.write_all(line.as_bytes())?;
+            f.write_all(b"\n")?;
+            new_bytes += (line.len() + 1) as u64;
+        }
+        f.flush()?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
+    }
+
+    if let Err(err) = fs::rename(&tmp, &path) {
+        #[cfg(windows)]
+        {
+            if path.exists() {
+                let _ = fs::remove_file(&path);
+                if let Err(err2) = fs::rename(&tmp, &path) {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(err2);
+                }
+            } else {
+                let _ = fs::remove_file(&tmp);
+                return Err(err);
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = fs::remove_file(&tmp);
+            return Err(err);
+        }
+    }
+
+    #[cfg(unix)]
+    if let Ok(d) = File::open(dir) {
+        let _ = d.sync_all();
+    }
+
+    Ok(Some(RotateReport {
+        file: "bruises.jsonl".to_string(),
+        original_bytes,
+        archived_path: archive_path.display().to_string(),
+        kept_lines,
+        new_bytes,
+    }))
+}
+
 #[allow(dead_code)]
 pub fn export_bruises_snapshot(dir: &Path) -> io::Result<()> {
     let list = load_bruises(dir);
-    let bytes = serde_json::to_vec_pretty(&list).map_err(|e| {
-        io::Error::new(io::ErrorKind::InvalidData, format!("bruise export: {e}"))
-    })?;
+    let bytes = serde_json::to_vec_pretty(&list)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("bruise export: {e}")))?;
     atomic_write_bytes(&dir.join("bruises_snapshot.json"), &bytes)
 }
 
@@ -338,7 +453,9 @@ mod tests {
             why: "treated as a tool".into(),
             uncertainty: 0.1,
             surprise: 0.85,
-            pushes: [("cold".into(), 0.6), ("valence".into(), -0.5)].into_iter().collect(),
+            pushes: [("cold".into(), 0.6), ("valence".into(), -0.5)]
+                .into_iter()
+                .collect(),
             colour: None,
             texture: None,
             novelty: None,
@@ -363,7 +480,9 @@ mod tests {
             why: "re-read later with warmth".into(),
             uncertainty: 0.1,
             surprise: 0.3,
-            pushes: [("warmth".into(), 0.4), ("valence".into(), 0.3)].into_iter().collect(),
+            pushes: [("warmth".into(), 0.4), ("valence".into(), 0.3)]
+                .into_iter()
+                .collect(),
             colour: None,
             texture: None,
             novelty: None,
@@ -425,5 +544,61 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
     }
-}
 
+    #[test]
+    fn compact_bruises_preserves_older_untouched_patterns_and_archives_raw_log() {
+        let dir =
+            std::env::temp_dir().join(format!("erza_v2_bruise_compact_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let cfg = BruiseConfig::default();
+
+        let mk_wound = |ts: f64, stim: &str| Moment {
+            ts,
+            source: "words".into(),
+            stimulus: stim.into(),
+            why: format!("wound {stim}"),
+            uncertainty: 0.1,
+            surprise: 0.85,
+            pushes: [("cold".into(), 0.6), ("valence".into(), -0.5)]
+                .into_iter()
+                .collect(),
+            colour: None,
+            texture: None,
+            novelty: None,
+            lastness: None,
+            imagined: None,
+            surprise_source: None,
+        };
+
+        // Older pattern formed once at t=1.0
+        process_moment_bruise(&dir, &mk_wound(1.0, "old_untouched_bruise"), &cfg).unwrap();
+        // Newer pattern hit 10 times so the log grows many lines
+        for i in 0..10 {
+            process_moment_bruise(&dir, &mk_wound(10.0 + i as f64, "frequent_bruise"), &cfg)
+                .unwrap();
+        }
+        let before = load_bruises(&dir);
+        assert_eq!(before.len(), 2);
+
+        let rep = compact_bruises_if_needed(&dir, 100)
+            .unwrap()
+            .expect("should compact oversized bruises.jsonl");
+        assert_eq!(rep.file, "bruises.jsonl");
+        assert_eq!(rep.kept_lines, 2);
+        assert!(rep.new_bytes < rep.original_bytes);
+        assert!(Path::new(&rep.archived_path).exists());
+
+        // Reloaded canonical state must match before compaction exactly
+        let after = load_bruises(&dir);
+        assert_eq!(after.len(), before.len());
+        for (a, b) in after.iter().zip(before.iter()) {
+            assert_eq!(a.pattern, b.pattern);
+            assert!((a.tenderness - b.tenderness).abs() < 1e-12);
+            assert_eq!(a.hits, b.hits);
+            assert_eq!(a.gentle_revisits, b.gentle_revisits);
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

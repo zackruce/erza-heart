@@ -349,7 +349,11 @@ pub fn run_simulation(
         }
 
         let (b_mult, b_ev) = bruises.evaluate(&m, bruises_cfg);
-        if b_ev.as_ref().map(|e| e.action == "formed" || e.action == "resonated").unwrap_or(false) {
+        if b_ev
+            .as_ref()
+            .map(|e| e.action == "formed" || e.action == "resonated")
+            .unwrap_or(false)
+        {
             bruise_triggered = true;
         }
         let (a_mult, _) = affinities.evaluate(&m);
@@ -562,9 +566,18 @@ mod tests {
         assert!(rep.use_couplings);
         assert_eq!(rep.steps.len(), 2);
         assert!((rep.total_elapsed_s - 66.0).abs() < 1e-6);
-        assert!((state.phasic.calm - before_calm).abs() < 1e-12, "original state must stay untouched");
-        assert!(rep.steps.iter().any(|s| s.coupling_applied), "expected sparse coupling spillover on at least one step");
-        assert!(rep.bruise_triggered, "wounding high-surprise step must flag bruise_risk");
+        assert!(
+            (state.phasic.calm - before_calm).abs() < 1e-12,
+            "original state must stay untouched"
+        );
+        assert!(
+            rep.steps.iter().any(|s| s.coupling_applied),
+            "expected sparse coupling spillover on at least one step"
+        );
+        assert!(
+            rep.bruise_triggered,
+            "wounding high-surprise step must flag bruise_risk"
+        );
         assert!(rep.risk_flags.iter().any(|f| f == "bruise_risk"));
         assert!(rep.risk_flags.iter().any(|f| f == "high_surprise"));
     }
@@ -595,7 +608,13 @@ mod tests {
             1800.0,
             1_700_000_000.0,
         );
-        assert!(rep.final_resting || rep.dial_deltas.iter().any(|d| d.dial == "tension" && d.delta < -0.5));
+        assert!(
+            rep.final_resting
+                || rep
+                    .dial_deltas
+                    .iter()
+                    .any(|d| d.dial == "tension" && d.delta < -0.5)
+        );
     }
 
     #[test]

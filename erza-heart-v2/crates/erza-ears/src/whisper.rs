@@ -47,8 +47,8 @@ impl WhisperVocab {
     fn load(vocab_path: &Path) -> Result<Self, String> {
         let text = fs::read_to_string(vocab_path)
             .map_err(|e| format!("read whisper vocab '{}': {e}", vocab_path.display()))?;
-        let map: HashMap<String, usize> = serde_json::from_str(&text)
-            .map_err(|e| format!("parse whisper vocab: {e}"))?;
+        let map: HashMap<String, usize> =
+            serde_json::from_str(&text).map_err(|e| format!("parse whisper vocab: {e}"))?;
         let max_id = map.values().copied().max().unwrap_or(0);
         if max_id > MAX_VOCAB_ID {
             return Err(format!(
@@ -287,7 +287,9 @@ fn is_hallucination(text: &str) -> bool {
         "thank you.",
         "bye.",
     ];
-    junk.iter().any(|&j| lower == j || lower.contains("thank you for watching") || lower.contains("subscribe to"))
+    junk.iter().any(|&j| {
+        lower == j || lower.contains("thank you for watching") || lower.contains("subscribe to")
+    })
 }
 
 fn slice_rms_db(sig: &[f32], start: usize, end: usize) -> f64 {
@@ -362,17 +364,18 @@ pub fn transcribe_vocals(
         let mut expect_ts_next = true;
         let max_gen = 160usize;
 
+        let hid_tensor = Tensor::<f32>::from_array((enc_dims, enc_vec))
+            .map_err(|e| format!("whisper hid tensor: {e}"))?;
+
         for _step in 0..max_gen {
             let seq_len = tokens.len();
             let ids_tensor = Tensor::<i64>::from_array(([1usize, seq_len], tokens.clone()))
                 .map_err(|e| format!("whisper ids tensor: {e}"))?;
-            let hid_tensor = Tensor::<f32>::from_array((enc_dims.clone(), enc_vec.clone()))
-                .map_err(|e| format!("whisper hid tensor: {e}"))?;
 
             let dec_out = dec_sess
                 .run(ort::inputs![
                     "input_ids" => ids_tensor,
-                    "encoder_hidden_states" => hid_tensor
+                    "encoder_hidden_states" => &hid_tensor
                 ])
                 .map_err(|e| format!("whisper decoder chunk {chunk_idx}: {e}"))?;
             let (l_shape, logits_all) = dec_out[0]
@@ -522,7 +525,8 @@ pub fn transcribe_vocals(
         } else {
             16.0
         };
-        let advance_samples = ((advance_s * WHISPER_SR as f64).round() as usize).max(WHISPER_SR * 4);
+        let advance_samples =
+            ((advance_s * WHISPER_SR as f64).round() as usize).max(WHISPER_SR * 4);
         if end_samples >= audio_16k.len() {
             break;
         }
@@ -715,10 +719,18 @@ mod tests {
 
     #[test]
     fn whisper_vocab_rejects_extreme_max_id_without_oom() {
-        let path = std::env::temp_dir().join(format!("erza_whisper_bad_vocab_{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "erza_whisper_bad_vocab_{}.json",
+            std::process::id()
+        ));
         fs::write(&path, r#"{"hello": 999999999}"#).unwrap();
-        let err = WhisperVocab::load(&path).err().expect("extreme token ID must fail cleanly");
-        assert!(err.contains("exceeds maximum allowed"), "unexpected error: {err}");
+        let err = WhisperVocab::load(&path)
+            .err()
+            .expect("extreme token ID must fail cleanly");
+        assert!(
+            err.contains("exceeds maximum allowed"),
+            "unexpected error: {err}"
+        );
 
         fs::write(&path, r#"{"hello": 42}"#).unwrap();
         let vocab = WhisperVocab::load(&path).expect("valid small vocab must load");

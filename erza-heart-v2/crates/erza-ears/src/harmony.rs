@@ -201,7 +201,11 @@ fn pearson12(a: &[f64; 12], b: &[f64; 12]) -> f64 {
     }
 }
 
-fn detect_key(chroma_1s: &[[f64; 12]], rms_1s: &[f64], bp_notes: Option<&[NoteEvent]>) -> KeyEstimate {
+fn detect_key(
+    chroma_1s: &[[f64; 12]],
+    rms_1s: &[f64],
+    bp_notes: Option<&[NoteEvent]>,
+) -> KeyEstimate {
     let mut global = [0.0f64; 12];
     for (s, c) in chroma_1s.iter().enumerate() {
         if rms_1s[s] > -42.0 {
@@ -315,7 +319,11 @@ impl ChordQual {
     }
 }
 
-fn roman_and_borrowed(root_pc: usize, qual: ChordQual, key: &KeyEstimate) -> (String, bool, Option<String>) {
+fn roman_and_borrowed(
+    root_pc: usize,
+    qual: ChordQual,
+    key: &KeyEstimate,
+) -> (String, bool, Option<String>) {
     let deg = (root_pc + 12 - key.tonic_pc) % 12;
     let is_minor_chord = matches!(qual, ChordQual::Min | ChordQual::Min7);
     let is_dim = matches!(qual, ChordQual::Dim);
@@ -382,7 +390,10 @@ fn roman_and_borrowed(root_pc: usize, qual: ChordQual, key: &KeyEstimate) -> (St
             (5, true, false) => (
                 format!("iv{ext}"),
                 true,
-                Some("borrowed minor iv (modal interchange — bittersweet shadow in major key)".into()),
+                Some(
+                    "borrowed minor iv (modal interchange — bittersweet shadow in major key)"
+                        .into(),
+                ),
             ),
             (8, false, false) => (
                 format!("bVI{ext}"),
@@ -615,7 +626,9 @@ fn detect_chords(
 
     for (t0, t1) in windows {
         let f0 = ((t0 / frame_s).floor() as usize).min(n_frames);
-        let f1 = ((t1 / frame_s).ceil() as usize).clamp(f0 + 1, n_frames).min(n_frames);
+        let f1 = ((t1 / frame_s).ceil() as usize)
+            .clamp(f0 + 1, n_frames)
+            .min(n_frames);
         if f0 >= f1 {
             continue;
         }
@@ -1270,7 +1283,12 @@ pub fn render_song_sheet_md(
     }
 
     md.push_str("## Song Overview\n\n");
-    md.push_str(&format!("- **Duration:** `{:.1} s` (`{}`) | **Tempo:** `{:.1} BPM`\n", duration_s, fmt_mmss(duration_s), bpm));
+    md.push_str(&format!(
+        "- **Duration:** `{:.1} s` (`{}`) | **Tempo:** `{:.1} BPM`\n",
+        duration_s,
+        fmt_mmss(duration_s),
+        bpm
+    ));
     md.push_str(&format!(
         "- **Key & Mode:** **`{}`** (corr `{:.2}`, relative `{}`)\n",
         ctx.key.label, ctx.key.confidence, ctx.key.relative_key
@@ -1307,17 +1325,15 @@ pub fn render_song_sheet_md(
         }
     }
     if !unique_chords.is_empty() {
-        md.push_str(&format!("- **Chord Palette:** `{}`\n", unique_chords.join(" · ")));
+        md.push_str(&format!(
+            "- **Chord Palette:** `{}`\n",
+            unique_chords.join(" · ")
+        ));
     }
     if !ctx.borrowed_chords.is_empty() {
         let mut b_tags: Vec<String> = Vec::new();
         for bc in &ctx.borrowed_chords {
-            let t = format!(
-                "{} ({}) at {}",
-                bc.chord,
-                bc.roman,
-                fmt_mmss(bc.start_s)
-            );
+            let t = format!("{} ({}) at {}", bc.chord, bc.roman, fmt_mmss(bc.start_s));
             if b_tags.len() < 8 {
                 b_tags.push(t);
             }
@@ -1339,8 +1355,19 @@ pub fn render_song_sheet_md(
 
     for sec in &ctx.arrangement {
         let mut room_parts = vec![
-            format!("stems: {}", if sec.active_stems.is_empty() { "quiet".into() } else { sec.active_stems.join("+") }),
-            format!("space: {} ({:.0}% width)", sec.space_label, sec.stereo_width * 100.0),
+            format!(
+                "stems: {}",
+                if sec.active_stems.is_empty() {
+                    "quiet".into()
+                } else {
+                    sec.active_stems.join("+")
+                }
+            ),
+            format!(
+                "space: {} ({:.0}% width)",
+                sec.space_label,
+                sec.stereo_width * 100.0
+            ),
             format!("{:.1} dBFS", sec.energy_db),
         ];
         if !sec.entered.is_empty() {
@@ -1550,11 +1577,15 @@ mod tests {
         let mut cands = Vec::new();
         detect_cadence_candidates(&chords, &key, &mut cands);
         assert!(
-            cands.iter().any(|c| c.suggested_annotation == "deceptive_cadence_beautiful"),
+            cands
+                .iter()
+                .any(|c| c.suggested_annotation == "deceptive_cadence_beautiful"),
             "V -> vi must produce deceptive_cadence_beautiful candidate: {cands:?}"
         );
         assert!(
-            cands.iter().any(|c| c.suggested_annotation == "resolution_home"),
+            cands
+                .iter()
+                .any(|c| c.suggested_annotation == "resolution_home"),
             "V7 -> I must produce resolution_home candidate: {cands:?}"
         );
 
@@ -1601,7 +1632,11 @@ mod tests {
             &mut pure_cands,
         );
         assert_eq!(ctx.arrangement.len(), 2);
-        assert!(ctx.arc.dynamic_range_db > 5.0, "expected real dynamic range: {:?}", ctx.arc);
+        assert!(
+            ctx.arc.dynamic_range_db > 5.0,
+            "expected real dynamic range: {:?}",
+            ctx.arc
+        );
         assert_eq!(ctx.arc.peak_section, "chorus");
         let md = render_song_sheet_md("test", 4.0, 120.0, "pure-dsp", None, &ctx, &[], &pure_cands);
         assert!(md.contains("Dynamic & Tension Arc"));

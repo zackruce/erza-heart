@@ -11,10 +11,12 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::ledger::RotateReport;
 use crate::moment::Moment;
 
 const MAX_AFFINITY: f64 = 1.0;
@@ -54,10 +56,22 @@ impl AffinityStore {
     pub fn load(dir: &Path) -> Self {
         let mut by_pattern = HashMap::new();
         let path = dir.join("affinities.jsonl");
-        if let Ok(text) = fs::read_to_string(path) {
-            for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                if let Ok(ev) = serde_json::from_str::<AffinityEvent>(line) {
-                    by_pattern.insert(ev.affinity.pattern.clone(), ev.affinity);
+        if let Ok(file) = File::open(path) {
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        let trimmed = line.trim();
+                        if trimmed.is_empty() {
+                            continue;
+                        }
+                        if let Ok(ev) = serde_json::from_str::<AffinityEvent>(trimmed) {
+                            by_pattern.insert(ev.affinity.pattern.clone(), ev.affinity);
+                        }
+                    }
                 }
             }
         }
@@ -104,7 +118,8 @@ impl AffinityStore {
                 };
                 return (1.0, Some(ev));
             }
-            let mult = 1.0 + (existing.strength * MAX_RESONANCE_BOOST * 0.5).min(MAX_RESONANCE_BOOST);
+            let mult =
+                1.0 + (existing.strength * MAX_RESONANCE_BOOST * 0.5).min(MAX_RESONANCE_BOOST);
             return (mult, None);
         }
 
@@ -157,13 +172,7 @@ fn positive_resonance_score(m: &Moment) -> Option<(f64, Option<String>)> {
         return None;
     }
     let pos_dials = [
-        "warmth",
-        "wonder",
-        "bliss",
-        "euphoria",
-        "intimacy",
-        "release",
-        "calm",
+        "warmth", "wonder", "bliss", "euphoria", "intimacy", "release", "calm",
     ];
     let mut best_dial: Option<(&str, f64)> = None;
     for &d in &pos_dials {
@@ -202,7 +211,10 @@ pub fn append_affinity_events(dir: &Path, events: &[AffinityEvent]) -> io::Resul
     let mut buf = String::with_capacity(events.len() * 200);
     for ev in events {
         let line = serde_json::to_string(ev).map_err(|e| {
-            io::Error::new(io::ErrorKind::InvalidData, format!("affinity serialize: {e}"))
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("affinity serialize: {e}"),
+            )
         })?;
         buf.push_str(&line);
         buf.push('\n');
@@ -214,6 +226,110 @@ pub fn append_affinity_events(dir: &Path, events: &[AffinityEvent]) -> io::Resul
     f.write_all(buf.as_bytes())?;
     f.flush()?;
     f.sync_all()
+}
+
+/// Semantically compact `affinities.jsonl` when it exceeds `max_bytes`:
+/// archives the full raw log to `dir/archive/` first, then atomically rewrites
+/// one canonical `AffinityEvent` per active pattern from `AffinityStore` so
+/// older untouched affinities are never lost.
+pub fn compact_affinities_if_needed(
+    dir: &Path,
+    max_bytes: u64,
+) -> io::Result<Option<RotateReport>> {
+    let path = dir.join("affinities.jsonl");
+    let meta = match fs::metadata(&path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let original_bytes = meta.len();
+    if original_bytes <= max_bytes {
+        return Ok(None);
+    }
+
+    let archive_dir = dir.join("archive");
+    fs::create_dir_all(&archive_dir)?;
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut archive_path = archive_dir.join(format!("affinities-{ts}.jsonl"));
+    let mut seq = 1u32;
+    while archive_path.exists() {
+        archive_path = archive_dir.join(format!("affinities-{ts}-{seq}.jsonl"));
+        seq += 1;
+    }
+
+    // 1. Archive full affinities.jsonl durably before modifying.
+    fs::copy(&path, &archive_path)?;
+
+    // 2. Load canonical active affinities (one per pattern).
+    let active = AffinityStore::load(dir).sorted_list();
+
+    // 3. Write one canonical event per active affinity to a unique temp file.
+    let tmp = crate::outbox::unique_temp_path(&path);
+    let mut new_bytes = 0u64;
+    let kept_lines = active.len();
+    let write_res: io::Result<()> = (|| {
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        for a in active {
+            let ev = AffinityEvent {
+                ts: a.last_ts,
+                action: "compacted".into(),
+                affinity: a,
+            };
+            let line = serde_json::to_string(&ev).map_err(|e| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("affinity compact serialize: {e}"),
+                )
+            })?;
+            f.write_all(line.as_bytes())?;
+            f.write_all(b"\n")?;
+            new_bytes += (line.len() + 1) as u64;
+        }
+        f.flush()?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
+    }
+
+    if let Err(err) = fs::rename(&tmp, &path) {
+        #[cfg(windows)]
+        {
+            if path.exists() {
+                let _ = fs::remove_file(&path);
+                if let Err(err2) = fs::rename(&tmp, &path) {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(err2);
+                }
+            } else {
+                let _ = fs::remove_file(&tmp);
+                return Err(err);
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = fs::remove_file(&tmp);
+            return Err(err);
+        }
+    }
+
+    #[cfg(unix)]
+    if let Ok(d) = File::open(dir) {
+        let _ = d.sync_all();
+    }
+
+    Ok(Some(RotateReport {
+        file: "affinities.jsonl".to_string(),
+        original_bytes,
+        archived_path: archive_path.display().to_string(),
+        kept_lines,
+        new_bytes,
+    }))
 }
 
 #[cfg(test)]
@@ -253,7 +369,10 @@ mod tests {
         let mut prev_s = store.by_pattern["warm_cadence"].strength;
         for i in 1..=8 {
             let (mult, ev) = store.evaluate(&warm_moment(10.0 + i as f64 * 10.0, "warm_cadence"));
-            assert!(mult > 1.0 && mult <= 1.250001, "multiplier must be bounded: {mult}");
+            assert!(
+                mult > 1.0 && mult <= 1.250001,
+                "multiplier must be bounded: {mult}"
+            );
             assert_eq!(ev.unwrap().action, "deepened");
             let cur_s = store.by_pattern["warm_cadence"].strength;
             assert!(cur_s >= prev_s && cur_s <= 1.0);
@@ -267,5 +386,48 @@ mod tests {
         assert!((dm - 1.0).abs() < 1e-9);
         assert!(dev.is_none());
         assert!(!store.by_pattern.contains_key("dream_only_stim"));
+    }
+
+    #[test]
+    fn compact_affinities_preserves_older_untouched_patterns_and_archives_raw_log() {
+        let dir =
+            std::env::temp_dir().join(format!("erza_v2_affinity_compact_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let mut store = AffinityStore::default();
+        let mut events = Vec::new();
+        if let (_, Some(ev)) = store.evaluate(&warm_moment(1.0, "old_untouched_affinity")) {
+            events.push(ev);
+        }
+        for i in 0..10 {
+            if let (_, Some(ev)) =
+                store.evaluate(&warm_moment(10.0 + i as f64, "frequent_affinity"))
+            {
+                events.push(ev);
+            }
+        }
+        append_affinity_events(&dir, &events).unwrap();
+
+        let before = load_affinities(&dir);
+        assert_eq!(before.len(), 2);
+
+        let rep = compact_affinities_if_needed(&dir, 100)
+            .unwrap()
+            .expect("should compact oversized affinities.jsonl");
+        assert_eq!(rep.file, "affinities.jsonl");
+        assert_eq!(rep.kept_lines, 2);
+        assert!(rep.new_bytes < rep.original_bytes);
+        assert!(Path::new(&rep.archived_path).exists());
+
+        let after = load_affinities(&dir);
+        assert_eq!(after.len(), before.len());
+        for (a, b) in after.iter().zip(before.iter()) {
+            assert_eq!(a.pattern, b.pattern);
+            assert!((a.strength - b.strength).abs() < 1e-12);
+            assert_eq!(a.hits, b.hits);
+        }
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

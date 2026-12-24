@@ -27,7 +27,9 @@ fn midi_to_hz(midi: u8) -> f64 {
 /// Deterministic fast noise for synthesized snare/hat transients.
 #[inline]
 fn hash_noise(n: usize) -> f64 {
-    let mut x = (n as u64).wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut x = (n as u64)
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
     x ^= x >> 33;
     x = x.wrapping_mul(0xff51afd7ed558ccd);
     ((x >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
@@ -122,10 +124,10 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
         let s0 = (note.start_s * SR as f64).round() as usize;
         let dur_s = (note.end_s - note.start_s).max(0.05);
         let tail_s = match note.channel {
-            9 => 0.28,  // drums
-            1 => 0.18,  // bass
-            2 => 0.45,  // vocal/lead pad
-            _ => 0.70,  // warm electric piano
+            9 => 0.28, // drums
+            1 => 0.18, // bass
+            2 => 0.45, // vocal/lead pad
+            _ => 0.70, // warm electric piano
         };
         let s1 = (((note.end_s + tail_s) * SR as f64).round() as usize).min(total_samples);
         if s0 >= s1 {
@@ -150,7 +152,8 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
                 9 => {
                     if note.midi == 36 {
                         let amp = (-t * 11.5).exp() * (1.0 - (-t * 500.0).exp());
-                        let phase = 2.0 * PI * (46.0 * t + (110.0 / 32.0) * (1.0 - (-t * 32.0).exp()));
+                        let phase =
+                            2.0 * PI * (46.0 * t + (110.0 / 32.0) * (1.0 - (-t * 32.0).exp()));
                         0.42 * note.vel * amp * phase.sin()
                     } else {
                         let body = (2.0 * PI * 185.0 * t).sin() * (-t * 26.0).exp();
@@ -161,7 +164,11 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
                 // Channel 1: deep warm sub + octave bass
                 1 => {
                     let atk = (t / 0.015).min(1.0);
-                    let rel = if t > dur_s { (-(t - dur_s) * 14.0).exp() } else { 1.0 };
+                    let rel = if t > dur_s {
+                        (-(t - dur_s) * 14.0).exp()
+                    } else {
+                        1.0
+                    };
                     let env = atk * rel * (-t * 0.45).exp();
                     let w = 2.0 * PI * freq * t;
                     0.30 * note.vel * env * (0.78 * w.sin() + 0.22 * (2.0 * w).sin())
@@ -169,7 +176,11 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
                 // Channel 2: warm breathy vocal-pad lead with gentle vibrato
                 2 => {
                     let atk = (t / 0.045).min(1.0);
-                    let rel = if t > dur_s { (-(t - dur_s) * 6.5).exp() } else { 1.0 };
+                    let rel = if t > dur_s {
+                        (-(t - dur_s) * 6.5).exp()
+                    } else {
+                        1.0
+                    };
                     let env = atk * rel;
                     let vib = 1.0 + 0.0035 * (2.0 * PI * 5.2 * t).sin() * (t / 0.25).min(1.0);
                     let w = 2.0 * PI * freq * vib * t;
@@ -180,7 +191,11 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
                 _ => {
                     let atk = (t / 0.008).min(1.0);
                     let decay = (-t * 1.15).exp();
-                    let rel = if t > dur_s { (-(t - dur_s) * 5.0).exp() } else { 1.0 };
+                    let rel = if t > dur_s {
+                        (-(t - dur_s) * 5.0).exp()
+                    } else {
+                        1.0
+                    };
                     let env = atk * decay * rel;
                     let w = 2.0 * PI * freq * t;
                     let bell = 0.18 * (3.0 * w).sin() * (-t * 7.5).exp();
@@ -244,7 +259,7 @@ pub fn render_midi_to_wav(midi_bytes: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use midly::num::{u15, u28, u4, u7};
+    use midly::num::{u4, u7, u15, u28};
     use midly::{Format, Header, MetaMessage, TrackEvent};
 
     #[test]
@@ -297,6 +312,9 @@ mod tests {
         let mut bytes = Vec::new();
         smf.write(&mut bytes).unwrap();
         let err = render_midi_to_wav(&bytes).unwrap_err();
-        assert!(err.contains("exceeds maximum synth limit"), "unexpected error: {err}");
+        assert!(
+            err.contains("exceeds maximum synth limit"),
+            "unexpected error: {err}"
+        );
     }
 }

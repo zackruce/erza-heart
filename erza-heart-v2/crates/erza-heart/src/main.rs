@@ -23,14 +23,28 @@ use erza_heart::profiles::{self, CompiledProfiles, Profile, Reading};
 use erza_heart::query;
 use erza_heart::signatures::{self, Signature};
 use erza_heart::simulate;
-use erza_heart::state::{
-    HeartState, Params, ist_hour_from_unix, modulated_baseline_for_ist_hour,
-};
+use erza_heart::state::{HeartState, Params, ist_hour_from_unix, modulated_baseline_for_ist_hour};
 use erza_heart::want::{self, WantReading};
 
 /// Minimum interval between idle `state.json` snapshots when no moments, spans,
 /// feeling shifts, or flood transitions occurred (cuts idle VM fsyncs 12x).
 const IDLE_SNAPSHOT_INTERVAL: Duration = Duration::from_secs(60);
+/// Default interval between daemon-side periodic log compaction checks (10 minutes).
+const PERIODIC_COMPACT_INTERVAL: Duration = Duration::from_secs(600);
+/// Default max file size before daemon periodic compaction rotates/compacts a log (16 MiB).
+const DAEMON_COMPACT_MAX_BYTES: u64 = 16 * 1024 * 1024;
+/// Default tail lines kept for append-only logs during daemon periodic compaction.
+const DAEMON_COMPACT_KEEP_LINES: usize = 2000;
+/// Default wait timeout when routing CLI maintenance to a live daemon via inbox control file.
+const DEFAULT_MAINTENANCE_ACK_TIMEOUT_MS: u64 = 10_000;
+
+fn maintenance_ack_timeout() -> Duration {
+    std::env::var("ERZA_MAINTENANCE_TIMEOUT_MS")
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .map(Duration::from_millis)
+        .unwrap_or_else(|| Duration::from_millis(DEFAULT_MAINTENANCE_ACK_TIMEOUT_MS))
+}
 
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
 
@@ -78,11 +92,103 @@ fn ensure_dir(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)
 }
 
-type FileStamp = Option<(SystemTime, u64)>;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FileStampInner {
+    modified: SystemTime,
+    len: u64,
+    #[cfg(unix)]
+    ino: u64,
+}
+
+type FileStamp = Option<FileStampInner>;
 
 fn stamp_of(path: &Path) -> FileStamp {
     let meta = std::fs::metadata(path).ok()?;
-    Some((meta.modified().ok()?, meta.len()))
+    let modified = meta.modified().ok()?;
+    let len = meta.len();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(FileStampInner {
+            modified,
+            len,
+            ino: meta.ino(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Some(FileStampInner { modified, len })
+    }
+}
+
+/// Tracks `FileStamp`s for daemon-cached living stores (`bruises.jsonl`,
+/// `expect_model.json`, `affinities.jsonl`) and periodic compaction cadence.
+struct DaemonSyncState {
+    bruises_stamp: FileStamp,
+    expect_stamp: FileStamp,
+    affinities_stamp: FileStamp,
+    last_compact: Instant,
+    compact_interval: Duration,
+    compact_max_bytes: u64,
+    compact_keep_lines: usize,
+}
+
+impl DaemonSyncState {
+    fn load(dir: &Path) -> Self {
+        DaemonSyncState {
+            bruises_stamp: stamp_of(&dir.join("bruises.jsonl")),
+            expect_stamp: stamp_of(&ExpectModel::model_path(dir)),
+            affinities_stamp: stamp_of(&dir.join("affinities.jsonl")),
+            last_compact: Instant::now(),
+            compact_interval: PERIODIC_COMPACT_INTERVAL,
+            compact_max_bytes: DAEMON_COMPACT_MAX_BYTES,
+            compact_keep_lines: DAEMON_COMPACT_KEEP_LINES,
+        }
+    }
+
+    fn refresh_stamps(&mut self, dir: &Path) {
+        self.bruises_stamp = stamp_of(&dir.join("bruises.jsonl"));
+        self.expect_stamp = stamp_of(&ExpectModel::model_path(dir));
+        self.affinities_stamp = stamp_of(&dir.join("affinities.jsonl"));
+    }
+
+    fn reload_external_if_changed(
+        &mut self,
+        dir: &Path,
+        expect_model: &mut ExpectModel,
+        bruise_store: &mut BruiseStore,
+        affinity_store: &mut AffinityStore,
+    ) {
+        let bs = stamp_of(&dir.join("bruises.jsonl"));
+        if bs != self.bruises_stamp {
+            self.bruises_stamp = bs;
+            *bruise_store = BruiseStore::load(dir);
+            println!(
+                "daemon: reloaded bruises.jsonl ({} active)",
+                bruise_store.sorted_list().len()
+            );
+        }
+
+        let es = stamp_of(&ExpectModel::model_path(dir));
+        if es != self.expect_stamp {
+            self.expect_stamp = es;
+            *expect_model = ExpectModel::load_or_default(dir);
+            println!(
+                "daemon: reloaded expect_model.json ({} events)",
+                expect_model.total_events
+            );
+        }
+
+        let afs = stamp_of(&dir.join("affinities.jsonl"));
+        if afs != self.affinities_stamp {
+            self.affinities_stamp = afs;
+            *affinity_store = AffinityStore::load(dir);
+            println!(
+                "daemon: reloaded affinities.jsonl ({} active)",
+                affinity_store.sorted_list().len()
+            );
+        }
+    }
 }
 
 fn resolve_config_dir(data_dir: &Path) -> PathBuf {
@@ -171,8 +277,12 @@ impl ConfigState {
                         self.params = p;
                         println!("config: reloaded params.json");
                     }
-                    Ok(_) => eprintln!("warning: hot-reload params.json failed validation; keeping previous"),
-                    Err(e) => eprintln!("warning: hot-reload params.json parse error ({e}); keeping previous"),
+                    Ok(_) => eprintln!(
+                        "warning: hot-reload params.json failed validation; keeping previous"
+                    ),
+                    Err(e) => eprintln!(
+                        "warning: hot-reload params.json parse error ({e}); keeping previous"
+                    ),
                 }
             }
         }
@@ -184,9 +294,14 @@ impl ConfigState {
                 match serde_json::from_str::<HashMap<String, Signature>>(&text) {
                     Ok(s) => {
                         self.sigs = s;
-                        println!("config: reloaded signatures.json ({} entries)", self.sigs.len());
+                        println!(
+                            "config: reloaded signatures.json ({} entries)",
+                            self.sigs.len()
+                        );
                     }
-                    Err(e) => eprintln!("warning: hot-reload signatures.json parse error ({e}); keeping previous"),
+                    Err(e) => eprintln!(
+                        "warning: hot-reload signatures.json parse error ({e}); keeping previous"
+                    ),
                 }
             }
         }
@@ -199,10 +314,15 @@ impl ConfigState {
                     Ok(p) if !p.is_empty() => {
                         self.compiled_profs = CompiledProfiles::from_profiles(&p);
                         self.profs = p;
-                        println!("config: reloaded profiles.json ({} entries)", self.profs.len());
+                        println!(
+                            "config: reloaded profiles.json ({} entries)",
+                            self.profs.len()
+                        );
                     }
                     Ok(_) => eprintln!("warning: hot-reload profiles.json empty; keeping previous"),
-                    Err(e) => eprintln!("warning: hot-reload profiles.json parse error ({e}); keeping previous"),
+                    Err(e) => eprintln!(
+                        "warning: hot-reload profiles.json parse error ({e}); keeping previous"
+                    ),
                 }
             }
         }
@@ -216,8 +336,12 @@ impl ConfigState {
                         self.bruises_cfg = b;
                         println!("config: reloaded bruises_config.json");
                     }
-                    Ok(_) => eprintln!("warning: hot-reload bruises_config.json failed validation; keeping previous"),
-                    Err(e) => eprintln!("warning: hot-reload bruises_config.json parse error ({e}); keeping previous"),
+                    Ok(_) => eprintln!(
+                        "warning: hot-reload bruises_config.json failed validation; keeping previous"
+                    ),
+                    Err(e) => eprintln!(
+                        "warning: hot-reload bruises_config.json parse error ({e}); keeping previous"
+                    ),
                 }
             }
         }
@@ -228,7 +352,10 @@ impl ConfigState {
             let (mat, warns) = CouplingMatrix::load_checked(cfg_dir);
             if warns.is_empty() {
                 self.couplings = mat;
-                println!("config: reloaded couplings.json ({} edges)", self.couplings.len());
+                println!(
+                    "config: reloaded couplings.json ({} edges)",
+                    self.couplings.len()
+                );
             } else {
                 for w in warns {
                     eprintln!("warning: hot-reload {w}; keeping previous");
@@ -270,7 +397,11 @@ fn report_with(state: &HeartState, params: &Params, profs: &[Profile], label: &s
         ist_h.floor() as u32,
         ((ist_h.fract() * 60.0).floor() as u32) % 60,
         phase_label,
-        if params.day_cycle_enabled { "ON" } else { "OFF" },
+        if params.day_cycle_enabled {
+            "ON"
+        } else {
+            "OFF"
+        },
         state.lifetime_density(),
         state.aging_acceleration()
     );
@@ -316,7 +447,10 @@ fn demo(sandbox_dir: &Path) -> Result<(), String> {
         why: why.into(),
         uncertainty: 0.1,
         surprise,
-        pushes: pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect::<HashMap<_, _>>(),
+        pushes: pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), *v))
+            .collect::<HashMap<_, _>>(),
         colour: None,
         texture: None,
         novelty: None,
@@ -325,7 +459,10 @@ fn demo(sandbox_dir: &Path) -> Result<(), String> {
         surprise_source: None,
     };
 
-    println!("-- a heart, beating for the first time (isolated sandbox: {}) --", sandbox_dir.display());
+    println!(
+        "-- a heart, beating for the first time (isolated sandbox: {}) --",
+        sandbox_dir.display()
+    );
     report_with(&s, &params, &profs, "birth");
 
     let m1 = mk(
@@ -357,7 +494,12 @@ fn demo(sandbox_dir: &Path) -> Result<(), String> {
         "resolution_home",
         "it comes home at last, and it was worth the ache",
         0.8,
-        &[("release", 0.7), ("euphoria", 0.6), ("valence", 0.5), ("ache", -0.2)],
+        &[
+            ("release", 0.7),
+            ("euphoria", 0.6),
+            ("valence", 0.5),
+            ("ache", -0.2),
+        ],
     );
     ledger::commit_moment(sandbox_dir, &mut s, &params, &profs, &mut seen, &m3)
         .map_err(|e| e.to_string())?;
@@ -373,6 +515,137 @@ fn demo(sandbox_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Process any atomic `inbox/*.ctrl.json` maintenance requests while the daemon
+/// holds `heart.lock`, updating in-memory stores and stamps and writing atomic
+/// `.ctrl-ack-<id>.json` acknowledgments.
+#[allow(clippy::too_many_arguments)]
+fn process_daemon_maintenance_requests(
+    dir: &Path,
+    cfg: &ConfigState,
+    expect_model: &mut ExpectModel,
+    bruise_store: &mut BruiseStore,
+    affinity_store: &mut AffinityStore,
+    chapter_store: &mut ChapterStore,
+    sync: &mut DaemonSyncState,
+) {
+    let req_files = match ledger::list_maintenance_requests(dir) {
+        Ok(files) => files,
+        Err(e) => {
+            eprintln!("error: maintenance control scan failed: {e}");
+            return;
+        }
+    };
+    for req_path in req_files {
+        let text = match std::fs::read_to_string(&req_path) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!(
+                    "warning: unreadable control file {}: {e}",
+                    req_path.display()
+                );
+                continue;
+            }
+        };
+        let req = match serde_json::from_str::<ledger::MaintenanceRequest>(text.trim()) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!(
+                    "warning: malformed control file {}: {e}",
+                    req_path.display()
+                );
+                let _ = std::fs::remove_file(&req_path);
+                continue;
+            }
+        };
+        let resp = match req.action {
+            ledger::MaintenanceAction::Compact {
+                max_bytes,
+                keep_lines,
+            } => match ledger::compact_data_dir(dir, max_bytes, keep_lines) {
+                Ok(reports) => {
+                    if reports.iter().any(|r| r.file == "bruises.jsonl") {
+                        *bruise_store = BruiseStore::load(dir);
+                    }
+                    if reports.iter().any(|r| r.file == "affinities.jsonl") {
+                        *affinity_store = AffinityStore::load(dir);
+                    }
+                    if reports.iter().any(|r| r.file == "chapters.jsonl") {
+                        chapter_store.reload_if_changed(dir);
+                    }
+                    sync.refresh_stamps(dir);
+                    sync.last_compact = Instant::now();
+                    ledger::MaintenanceResponse {
+                        request_id: req.request_id.clone(),
+                        ok: true,
+                        error: None,
+                        payload: serde_json::to_value(&reports).ok(),
+                    }
+                }
+                Err(e) => ledger::MaintenanceResponse {
+                    request_id: req.request_id.clone(),
+                    ok: false,
+                    error: Some(e.to_string()),
+                    payload: None,
+                },
+            },
+            ledger::MaintenanceAction::ExpectRebuild => {
+                match ExpectModel::rebuild_from_ledger(dir).and_then(|m| {
+                    m.save(dir)?;
+                    Ok(m)
+                }) {
+                    Ok(model) => {
+                        let payload = serde_json::to_value(&model).ok();
+                        *expect_model = model;
+                        sync.expect_stamp = stamp_of(&ExpectModel::model_path(dir));
+                        ledger::MaintenanceResponse {
+                            request_id: req.request_id.clone(),
+                            ok: true,
+                            error: None,
+                            payload,
+                        }
+                    }
+                    Err(e) => ledger::MaintenanceResponse {
+                        request_id: req.request_id.clone(),
+                        ok: false,
+                        error: Some(e.to_string()),
+                        payload: None,
+                    },
+                }
+            }
+            ledger::MaintenanceAction::BruiseRevisit { pattern, ts } => {
+                match bruises::revisit_fade(dir, &pattern, ts, &cfg.bruises_cfg) {
+                    Ok(Some(b)) => {
+                        *bruise_store = BruiseStore::load(dir);
+                        sync.bruises_stamp = stamp_of(&dir.join("bruises.jsonl"));
+                        ledger::MaintenanceResponse {
+                            request_id: req.request_id.clone(),
+                            ok: true,
+                            error: None,
+                            payload: serde_json::to_value(&b).ok(),
+                        }
+                    }
+                    Ok(None) => ledger::MaintenanceResponse {
+                        request_id: req.request_id.clone(),
+                        ok: false,
+                        error: Some(format!("no bruise matching pattern '{pattern}'")),
+                        payload: None,
+                    },
+                    Err(e) => ledger::MaintenanceResponse {
+                        request_id: req.request_id.clone(),
+                        ok: false,
+                        error: Some(e.to_string()),
+                        payload: None,
+                    },
+                }
+            }
+        };
+        let _ = std::fs::remove_file(&req_path);
+        if let Err(e) = ledger::write_maintenance_response(dir, &resp) {
+            eprintln!("error: failed to write maintenance ack: {e}");
+        }
+    }
+}
+
 /// One deterministic iteration of the daemon loop. Separated from the sleep
 /// loop so inbox-triggered flood journaling and idle snapshot throttling can
 /// be directly verified by regression tests.
@@ -382,6 +655,7 @@ fn demo(sandbox_dir: &Path) -> Result<(), String> {
 /// - Uses L1-packed zero-allocation `CompiledProfiles::recognise_top3_with_baseline`
 ///   on every tick; only allocates owned `Vec<Reading>` when a feeling or flood
 ///   transition actually occurs.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn daemon_step(
     dir: &Path,
@@ -396,7 +670,49 @@ fn daemon_step(
     last_snapshot: &mut Instant,
     enforce_grace: bool,
 ) -> bool {
+    let mut sync = DaemonSyncState::load(dir);
+    daemon_step_with_sync(
+        dir,
+        cfg,
+        s,
+        seen,
+        expect_model,
+        bruise_store,
+        affinity_store,
+        chapter_store,
+        &mut sync,
+        dt,
+        last_snapshot,
+        enforce_grace,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn daemon_step_with_sync(
+    dir: &Path,
+    cfg: &mut ConfigState,
+    s: &mut HeartState,
+    seen: &mut HashSet<String>,
+    expect_model: &mut ExpectModel,
+    bruise_store: &mut BruiseStore,
+    affinity_store: &mut AffinityStore,
+    chapter_store: &mut ChapterStore,
+    sync: &mut DaemonSyncState,
+    dt: f64,
+    last_snapshot: &mut Instant,
+    enforce_grace: bool,
+) -> bool {
     cfg.reload_if_changed(dir);
+    sync.reload_external_if_changed(dir, expect_model, bruise_store, affinity_store);
+    process_daemon_maintenance_requests(
+        dir,
+        cfg,
+        expect_model,
+        bruise_store,
+        affinity_store,
+        chapter_store,
+        sync,
+    );
 
     // Capture pre-step flood & mirror state BEFORE inbox ingestion so floods
     // triggered directly by an arriving moment are ALWAYS journaled!
@@ -437,6 +753,9 @@ fn daemon_step(
             }
         }
     };
+    if inbox_summary.applied_moments > 0 {
+        sync.refresh_stamps(dir);
+    }
 
     let novelty = if inbox_summary.applied_moments > 0 {
         inbox_summary.peak_novelty
@@ -500,7 +819,11 @@ fn daemon_step(
         s.last_feeling = Some(feeling_owned.clone());
         let ts = unix_now_s();
         let flood_tag = if flood_changed {
-            if s.flooded { " [FLOOD ENTER]" } else { " [FLOOD EXIT]" }
+            if s.flooded {
+                " [FLOOD ENTER]"
+            } else {
+                " [FLOOD EXIT]"
+            }
         } else {
             ""
         };
@@ -521,7 +844,11 @@ fn daemon_step(
         let tr = ledger::TransitionRecord {
             ts,
             kind: if flood_changed {
-                if s.flooded { "flood_enter" } else { "flood_exit" }
+                if s.flooded {
+                    "flood_enter"
+                } else {
+                    "flood_exit"
+                }
             } else {
                 "feeling_shift"
             }
@@ -556,6 +883,40 @@ fn daemon_step(
             *last_snapshot = Instant::now();
         }
     }
+
+    // Periodic daemon-owned compaction while holding heart.lock with no batch
+    // commit in flight, keeping 24x7 VM logs bounded without dropping live moments.
+    if sync.last_compact.elapsed() >= sync.compact_interval {
+        match ledger::compact_data_dir(dir, sync.compact_max_bytes, sync.compact_keep_lines) {
+            Ok(reports) => {
+                if !reports.is_empty() {
+                    for r in &reports {
+                        println!(
+                            "daemon compact: {} ({:.1} KiB -> {:.1} KiB, kept {} lines) -> {}",
+                            r.file,
+                            r.original_bytes as f64 / 1024.0,
+                            r.new_bytes as f64 / 1024.0,
+                            r.kept_lines,
+                            r.archived_path
+                        );
+                    }
+                    if reports.iter().any(|r| r.file == "bruises.jsonl") {
+                        *bruise_store = BruiseStore::load(dir);
+                    }
+                    if reports.iter().any(|r| r.file == "affinities.jsonl") {
+                        *affinity_store = AffinityStore::load(dir);
+                    }
+                    if reports.iter().any(|r| r.file == "chapters.jsonl") {
+                        chapter_store.reload_if_changed(dir);
+                    }
+                    sync.refresh_stamps(dir);
+                }
+            }
+            Err(e) => eprintln!("error: daemon periodic compaction failed: {e}"),
+        }
+        sync.last_compact = Instant::now();
+    }
+
     should_save
 }
 
@@ -566,8 +927,12 @@ fn daemon(dir: &Path) -> Result<(), String> {
     install_signal_handlers();
 
     ensure_dir(dir).map_err(|e| format!("create data dir failed: {e}"))?;
-    let _lock = ledger::DaemonLock::acquire(dir)
-        .map_err(|e| format!("cannot acquire {}/heart.lock (another daemon running?): {e}", dir.display()))?;
+    let _lock = ledger::DaemonLock::acquire(dir).map_err(|e| {
+        format!(
+            "cannot acquire {}/heart.lock (another daemon running?): {e}",
+            dir.display()
+        )
+    })?;
 
     let mut cfg = ConfigState::load(dir);
     let inbox = dir.join("inbox");
@@ -591,7 +956,10 @@ fn daemon(dir: &Path) -> Result<(), String> {
     let boot_ts = unix_now_s();
     let offline_s = s.catch_up_offline(&cfg.params, boot_ts);
     if offline_s > 0.0 {
-        println!("daemon: caught up {:.1}s of offline elapsed time", offline_s);
+        println!(
+            "daemon: caught up {:.1}s of offline elapsed time",
+            offline_s
+        );
     }
 
     if s.last_feeling.is_none() && s.wall_age_s > 0.0 {
@@ -608,11 +976,16 @@ fn daemon(dir: &Path) -> Result<(), String> {
         });
     }
 
-    println!("heart daemon alive — data: {} | inbox: {}", dir.display(), inbox.display());
+    println!(
+        "heart daemon alive — data: {} | inbox: {}",
+        dir.display(),
+        inbox.display()
+    );
     let _ = std::io::stdout().flush();
 
     let mut last_instant = Instant::now();
     let mut last_snapshot = Instant::now();
+    let mut sync = DaemonSyncState::load(dir);
     while !SHUTDOWN_REQUESTED.load(Ordering::SeqCst) {
         let now_instant = Instant::now();
         let dt = now_instant
@@ -621,7 +994,7 @@ fn daemon(dir: &Path) -> Result<(), String> {
             .max(0.001);
         last_instant = now_instant;
 
-        daemon_step(
+        daemon_step_with_sync(
             dir,
             &mut cfg,
             &mut s,
@@ -630,6 +1003,7 @@ fn daemon(dir: &Path) -> Result<(), String> {
             &mut bruise_store,
             &mut affinity_store,
             &mut chapter_store,
+            &mut sync,
             dt,
             &mut last_snapshot,
             true,
@@ -698,7 +1072,10 @@ fn run_feed_sandbox(
 
     s.begin_span(&safe_label);
     if living {
-        println!("— feeding '{}' (living mode: expect + bruises + affinities) —", safe_label);
+        println!(
+            "— feeding '{}' (living mode: expect + bruises + affinities) —",
+            safe_label
+        );
     } else {
         println!("— feeding '{}' —", safe_label);
     }
@@ -1001,18 +1378,60 @@ fn build_pulse_snapshot(dir: &Path, state: &HeartState, cfg: &ConfigState) -> Pu
 
 fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
     let as_json = args.iter().any(|a| a == "--json");
+    let offline_only = args.iter().any(|a| a == "--offline");
     let pos: Vec<&str> = args
         .iter()
-        .filter(|a| a.as_str() != "--json")
+        .filter(|a| a.as_str() != "--json" && a.as_str() != "--offline")
         .map(|s| s.as_str())
         .collect();
     let sub = pos.first().copied().unwrap_or("show");
     match sub {
         "rebuild" => {
-            let model = ExpectModel::rebuild_from_ledger(dir).map_err(|e| e.to_string())?;
-            model.save(dir).map_err(|e| e.to_string())?;
+            let model = match ledger::DaemonLock::acquire(dir) {
+                Ok(_lock) => {
+                    let m = ExpectModel::rebuild_from_ledger(dir).map_err(|e| e.to_string())?;
+                    m.save(dir).map_err(|e| e.to_string())?;
+                    m
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if offline_only {
+                        return Err(format!(
+                            "cannot run offline expect rebuild while live daemon holds {}/heart.lock",
+                            dir.display()
+                        ));
+                    }
+                    let (req_id, req_path) = ledger::submit_maintenance_request(
+                        dir,
+                        ledger::MaintenanceAction::ExpectRebuild,
+                    )
+                    .map_err(|err| format!("enqueue expect rebuild failed: {err}"))?;
+                    let resp = ledger::wait_for_maintenance_response(
+                        dir,
+                        &req_id,
+                        &req_path,
+                        maintenance_ack_timeout(),
+                    )?;
+                    if !resp.ok {
+                        return Err(resp
+                            .error
+                            .unwrap_or_else(|| "daemon rejected expect rebuild".into()));
+                    }
+                    resp.payload
+                        .and_then(|v| serde_json::from_value::<ExpectModel>(v).ok())
+                        .unwrap_or_else(|| ExpectModel::load_or_default(dir))
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "cannot acquire {}/heart.lock for expect rebuild: {e}",
+                        dir.display()
+                    ));
+                }
+            };
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&model).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&model).map_err(|e| e.to_string())?
+                );
             } else {
                 println!(
                     "expect: rebuilt v{} from ledger ({} events, {} unique stimuli) -> {}",
@@ -1056,12 +1475,17 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                         "surprise": s,
                         "entropy_bits": h,
                     });
-                    println!("{}", serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?);
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?
+                    );
                 } else {
                     println!(
                         "P({next} | {prev}{}) = {:.4} | surprise = {:.3} | H(next | {prev}) = {:.2} bits",
                         src_filter.map(|s| format!(", src={s}")).unwrap_or_default(),
-                        p, s, h
+                        p,
+                        s,
+                        h
                     );
                 }
             } else {
@@ -1080,7 +1504,10 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                         "total_events": model.total_events,
                         "top_next": next_list,
                     });
-                    println!("{}", serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?);
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?
+                    );
                 } else {
                     println!(
                         "expect v{} after '{}' (entropy {:.2} bits, {} total events):",
@@ -1123,7 +1550,10 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
                     "perplexity_estimate": (model.perplexity_estimate() * 100.0).round() / 100.0,
                     "likely_next": top_next,
                 });
-                println!("{}", serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&obj).map_err(|e| e.to_string())?
+                );
             } else {
                 println!(
                     "expect model v{}: {} events, {} stimuli, sources={:?}, prev1={:?}, prev2={:?}",
@@ -1151,15 +1581,18 @@ fn cmd_expect(dir: &Path, args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
-        other => Err(format!("unknown expect subcommand '{other}' (use: show | rebuild | predict)")),
+        other => Err(format!(
+            "unknown expect subcommand '{other}' (use: show | rebuild | predict)"
+        )),
     }
 }
 
 fn cmd_bruises(dir: &Path, args: &[String]) -> Result<(), String> {
     let as_json = args.iter().any(|a| a == "--json");
+    let offline_only = args.iter().any(|a| a == "--offline");
     let pos: Vec<&str> = args
         .iter()
-        .filter(|a| a.as_str() != "--json")
+        .filter(|a| a.as_str() != "--json" && a.as_str() != "--offline")
         .map(|s| s.as_str())
         .collect();
     let sub = pos.first().copied().unwrap_or("list");
@@ -1171,7 +1604,10 @@ fn cmd_bruises(dir: &Path, args: &[String]) -> Result<(), String> {
         "list" => {
             let list = bruises::load_bruises(dir);
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?
+                );
             } else if list.is_empty() {
                 println!("no bruises recorded in {}/bruises.jsonl", dir.display());
             } else {
@@ -1186,14 +1622,57 @@ fn cmd_bruises(dir: &Path, args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "revisit" => {
-            let pat = pos
-                .get(1)
-                .copied()
-                .ok_or_else(|| "usage: erza-heart bruises revisit <pattern> [--json]".to_string())?;
-            match bruises::revisit_fade(dir, pat, unix_now_s(), &cfg).map_err(|e| e.to_string())? {
+            let pat = pos.get(1).copied().ok_or_else(|| {
+                "usage: erza-heart bruises revisit <pattern> [--json]".to_string()
+            })?;
+            let now_ts = unix_now_s();
+            let faded = match ledger::DaemonLock::acquire(dir) {
+                Ok(_lock) => {
+                    bruises::revisit_fade(dir, pat, now_ts, &cfg).map_err(|e| e.to_string())?
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if offline_only {
+                        return Err(format!(
+                            "cannot run offline bruises revisit while live daemon holds {}/heart.lock",
+                            dir.display()
+                        ));
+                    }
+                    let (req_id, req_path) = ledger::submit_maintenance_request(
+                        dir,
+                        ledger::MaintenanceAction::BruiseRevisit {
+                            pattern: pat.to_string(),
+                            ts: now_ts,
+                        },
+                    )
+                    .map_err(|err| format!("enqueue bruises revisit failed: {err}"))?;
+                    let resp = ledger::wait_for_maintenance_response(
+                        dir,
+                        &req_id,
+                        &req_path,
+                        maintenance_ack_timeout(),
+                    )?;
+                    if !resp.ok {
+                        return Err(resp
+                            .error
+                            .unwrap_or_else(|| format!("no bruise matching pattern '{pat}'")));
+                    }
+                    resp.payload
+                        .and_then(|v| serde_json::from_value::<Bruise>(v).ok())
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "cannot acquire {}/heart.lock for bruises revisit: {e}",
+                        dir.display()
+                    ));
+                }
+            };
+            match faded {
                 Some(b) => {
                     if as_json {
-                        println!("{}", serde_json::to_string_pretty(&b).map_err(|e| e.to_string())?);
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&b).map_err(|e| e.to_string())?
+                        );
                     } else {
                         println!(
                             "bruise '{}' faded -> tenderness {:.3} (gentle_revisits={})",
@@ -1205,7 +1684,9 @@ fn cmd_bruises(dir: &Path, args: &[String]) -> Result<(), String> {
                 None => Err(format!("no bruise matching pattern '{pat}'")),
             }
         }
-        other => Err(format!("unknown bruises subcommand '{other}' (use: list | revisit <pattern>)")),
+        other => Err(format!(
+            "unknown bruises subcommand '{other}' (use: list | revisit <pattern>)"
+        )),
     }
 }
 
@@ -1221,9 +1702,15 @@ fn cmd_affinities(dir: &Path, args: &[String]) -> Result<(), String> {
         "list" => {
             let list = affinities::load_affinities(dir);
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?
+                );
             } else if list.is_empty() {
-                println!("no affinities recorded in {}/affinities.jsonl", dir.display());
+                println!(
+                    "no affinities recorded in {}/affinities.jsonl",
+                    dir.display()
+                );
             } else {
                 println!("affinities ({} emergent favourites):", list.len());
                 for a in list {
@@ -1239,7 +1726,9 @@ fn cmd_affinities(dir: &Path, args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
-        other => Err(format!("unknown affinities subcommand '{other}' (use: list [--json])")),
+        other => Err(format!(
+            "unknown affinities subcommand '{other}' (use: list [--json])"
+        )),
     }
 }
 
@@ -1270,7 +1759,10 @@ fn cmd_want(dir: &Path, args: &[String]) -> Result<(), String> {
         &affinities_list,
     );
     if as_json {
-        println!("{}", serde_json::to_string_pretty(&reading).map_err(|e| e.to_string())?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&reading).map_err(|e| e.to_string())?
+        );
     } else {
         println!(
             "[want] imbalance {:.2} | racing {:.2} | {}",
@@ -1313,7 +1805,11 @@ fn cmd_want(dir: &Path, args: &[String]) -> Result<(), String> {
                 .collect();
             println!(
                 "    expecting (after {}, H={:.2}b): {}",
-                reading.anticipation.after_stimulus.as_deref().unwrap_or("-"),
+                reading
+                    .anticipation
+                    .after_stimulus
+                    .as_deref()
+                    .unwrap_or("-"),
                 reading.anticipation.entropy_bits,
                 e.join(", ")
             );
@@ -1338,7 +1834,10 @@ fn cmd_pulse(dir: &Path, args: &[String]) -> Result<(), String> {
     };
     let pulse = build_pulse_snapshot(dir, &state, &cfg);
     if as_json {
-        println!("{}", serde_json::to_string_pretty(&pulse).map_err(|e| e.to_string())?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&pulse).map_err(|e| e.to_string())?
+        );
     } else {
         report_with(&state, &cfg.params, &cfg.profs, "pulse");
         println!(
@@ -1407,7 +1906,9 @@ fn build_subtext_line(
     } else if pulse.status.resting {
         cues.push("keep the voice unhurried, open, and grounded");
     } else {
-        cues.push("let the emotional texture shape rhythm and word choice instead of naming it outright");
+        cues.push(
+            "let the emotional texture shape rhythm and word choice instead of naming it outright",
+        );
     }
 
     if !pulse.want.guarding_against.is_empty() {
@@ -1448,7 +1949,12 @@ fn compute_last_delta(dir: &Path) -> (Option<String>, Vec<(String, f64)>) {
     let mut shifts: Vec<(String, f64)> = NAMES
         .iter()
         .enumerate()
-        .map(|(i, &n)| (n.to_string(), ((post[i] - pre[i]) * 1000.0).round() / 1000.0))
+        .map(|(i, &n)| {
+            (
+                n.to_string(),
+                ((post[i] - pre[i]) * 1000.0).round() / 1000.0,
+            )
+        })
         .filter(|(_, d)| d.abs() >= 0.02)
         .collect();
     shifts.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
@@ -1516,7 +2022,10 @@ fn build_heart_narration_styled(
     } else if pulse.status.resting {
         format!("resting near baseline (closest: {primary})")
     } else {
-        format!("feeling {primary}{secondary} (confidence {:.2})", pulse.status.confidence)
+        format!(
+            "feeling {primary}{secondary} (confidence {:.2})",
+            pulse.status.confidence
+        )
     };
 
     let dials_brief: Vec<String> = pulse
@@ -1573,7 +2082,9 @@ fn build_heart_narration_styled(
         lines.push(format!("Recent arc: {}.", pulse.recent_arc.summary));
     }
     let ch_store = ChapterStore::load(dir);
-    let active_chapter = ch_store.current().map(|c| format!("{} ({})", c.title, c.id));
+    let active_chapter = ch_store
+        .current()
+        .map(|c| format!("{} ({})", c.title, c.id));
     if let Some(ref ch_label) = active_chapter {
         lines.push(format!("Active chapter: {ch_label}."));
     }
@@ -1893,7 +2404,9 @@ fn build_doctor_report(dir: &Path) -> DoctorReport {
         signature_count: cfg.sigs.len(),
         coupling_edges: cfg.couplings.len(),
         expect_schema_version: expect_model.schema_version,
-        open_chapter: chapter_store.current().map(|c| format!("{} ({})", c.title, c.id)),
+        open_chapter: chapter_store
+            .current()
+            .map(|c| format!("{} ({})", c.title, c.id)),
         has_state_snapshot,
         lock_file_present,
         inbox_pending_files,
@@ -1915,7 +2428,11 @@ fn cmd_doctor(dir: &Path, args: &[String]) -> Result<(), String> {
         println!(
             "[doctor] status={} | sqlite={} | mcp={} | profiles={} (compiled {}) | signatures={} | couplings={} | expect=v{}",
             if rep.ok { "OK" } else { "WARN" },
-            if rep.sqlite_feature_enabled { "on" } else { "off (VM-slim)" },
+            if rep.sqlite_feature_enabled {
+                "on"
+            } else {
+                "off (VM-slim)"
+            },
             if rep.mcp_feature_enabled { "on" } else { "off" },
             rep.profile_count,
             rep.compiled_profile_count,
@@ -1941,6 +2458,7 @@ fn cmd_doctor(dir: &Path, args: &[String]) -> Result<(), String> {
 
 fn cmd_compact(dir: &Path, args: &[String]) -> Result<(), String> {
     let mut as_json = false;
+    let mut offline_only = false;
     let mut max_mb: f64 = 16.0;
     let mut keep_lines: usize = 2000;
     let mut i = 0;
@@ -1948,6 +2466,10 @@ fn cmd_compact(dir: &Path, args: &[String]) -> Result<(), String> {
         match args[i].as_str() {
             "--json" => {
                 as_json = true;
+                i += 1;
+            }
+            "--offline" => {
+                offline_only = true;
                 i += 1;
             }
             "--max-mb" => {
@@ -1973,14 +2495,54 @@ fn cmd_compact(dir: &Path, args: &[String]) -> Result<(), String> {
             }
             other => {
                 return Err(format!(
-                    "unknown compact flag '{other}' (use: --max-mb N | --keep-lines N | --json)"
+                    "unknown compact flag '{other}' (use: --max-mb N | --keep-lines N | --offline | --json)"
                 ));
             }
         }
     }
 
     let max_bytes = (max_mb * 1024.0 * 1024.0).round() as u64;
-    let reports = ledger::compact_data_dir(dir, max_bytes, keep_lines).map_err(|e| e.to_string())?;
+    let reports: Vec<ledger::RotateReport> = match ledger::DaemonLock::acquire(dir) {
+        Ok(_lock) => {
+            ledger::compact_data_dir(dir, max_bytes, keep_lines).map_err(|e| e.to_string())?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            if offline_only {
+                return Err(format!(
+                    "cannot run offline compact while live daemon holds {}/heart.lock",
+                    dir.display()
+                ));
+            }
+            let (req_id, req_path) = ledger::submit_maintenance_request(
+                dir,
+                ledger::MaintenanceAction::Compact {
+                    max_bytes,
+                    keep_lines,
+                },
+            )
+            .map_err(|err| format!("enqueue compact failed: {err}"))?;
+            let resp = ledger::wait_for_maintenance_response(
+                dir,
+                &req_id,
+                &req_path,
+                maintenance_ack_timeout(),
+            )?;
+            if !resp.ok {
+                return Err(resp
+                    .error
+                    .unwrap_or_else(|| "daemon rejected compact request".into()));
+            }
+            resp.payload
+                .and_then(|v| serde_json::from_value::<Vec<ledger::RotateReport>>(v).ok())
+                .unwrap_or_default()
+        }
+        Err(e) => {
+            return Err(format!(
+                "cannot acquire {}/heart.lock for compact: {e}",
+                dir.display()
+            ));
+        }
+    };
     if as_json {
         println!(
             "{}",
@@ -2171,7 +2733,10 @@ fn cmd_feel(dir: &Path, args: &[String]) -> Result<(), String> {
                 state.last_source.as_deref(),
                 Some(state.current_dilation()),
             );
-            let cur_feel = readings.first().map(|r| r.name.as_str()).unwrap_or("unmapped");
+            let cur_feel = readings
+                .first()
+                .map(|r| r.name.as_str())
+                .unwrap_or("unmapped");
             let _ = chapter_store.record_moment(dir, &m, cur_feel, &state.now(), state.flooded);
         }
 
@@ -2233,12 +2798,18 @@ fn cmd_query(dir: &Path, args: &[String]) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--db" {
-            let v = args.get(i + 1).ok_or_else(|| "--db requires a path".to_string())?;
+            let v = args
+                .get(i + 1)
+                .ok_or_else(|| "--db requires a path".to_string())?;
             db_override = Some(PathBuf::from(v));
             i += 2;
         } else if args[i] == "--limit" {
-            let v = args.get(i + 1).ok_or_else(|| "--limit requires a number".to_string())?;
-            limit = v.parse::<usize>().map_err(|_| format!("invalid --limit '{v}'"))?;
+            let v = args
+                .get(i + 1)
+                .ok_or_else(|| "--limit requires a number".to_string())?;
+            limit = v
+                .parse::<usize>()
+                .map_err(|_| format!("invalid --limit '{v}'"))?;
             i += 2;
         } else {
             pos.push(args[i].clone());
@@ -2333,11 +2904,17 @@ fn cmd_dream(dir: &Path, args: &[String]) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--count" {
-            let v = args.get(i + 1).ok_or_else(|| "--count requires a number".to_string())?;
-            cfg.count = v.parse::<usize>().map_err(|_| format!("invalid --count '{v}'"))?;
+            let v = args
+                .get(i + 1)
+                .ok_or_else(|| "--count requires a number".to_string())?;
+            cfg.count = v
+                .parse::<usize>()
+                .map_err(|_| format!("invalid --count '{v}'"))?;
             i += 2;
         } else if args[i] == "--outbox" {
-            let v = args.get(i + 1).ok_or_else(|| "--outbox requires a path".to_string())?;
+            let v = args
+                .get(i + 1)
+                .ok_or_else(|| "--outbox requires a path".to_string())?;
             outbox_dir = Some(PathBuf::from(v));
             i += 2;
         } else {
@@ -2368,10 +2945,17 @@ fn cmd_dream(dir: &Path, args: &[String]) -> Result<(), String> {
                 Some(dreams.len()),
                 true,
             )],
-            Some("imagined offline recombinations (source=self, imagined=true, high uncertainty)".into()),
+            Some(
+                "imagined offline recombinations (source=self, imagined=true, high uncertainty)"
+                    .into(),
+            ),
         )
         .map_err(|e| e.to_string())?;
-        println!("dream: wrote {} imagined moments -> {}", dreams.len(), mpath.display());
+        println!(
+            "dream: wrote {} imagined moments -> {}",
+            dreams.len(),
+            mpath.display()
+        );
     } else {
         print!("{jsonl}");
     }
@@ -2459,7 +3043,11 @@ fn cmd_simulate(dir: &Path, args: &[String]) -> Result<(), String> {
         &cfg.bruises_cfg,
         &bruise_store,
         &affinity_store,
-        if use_couplings { Some(&cfg.couplings) } else { None },
+        if use_couplings {
+            Some(&cfg.couplings)
+        } else {
+            None
+        },
         &steps,
         horizon_s,
         unix_now_s(),
@@ -2515,17 +3103,29 @@ fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
                 i += 1;
             }
             "--limit" => {
-                let v = args.get(i + 1).ok_or_else(|| "--limit requires N".to_string())?;
-                limit = v.parse::<usize>().map_err(|_| format!("invalid --limit '{v}'"))?;
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--limit requires N".to_string())?;
+                limit = v
+                    .parse::<usize>()
+                    .map_err(|_| format!("invalid --limit '{v}'"))?;
                 i += 2;
             }
             "--gap" => {
-                let v = args.get(i + 1).ok_or_else(|| "--gap requires seconds".to_string())?;
-                gap_s = v.parse::<f64>().map_err(|_| format!("invalid --gap '{v}'"))?;
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--gap requires seconds".to_string())?;
+                gap_s = v
+                    .parse::<f64>()
+                    .map_err(|_| format!("invalid --gap '{v}'"))?;
                 i += 2;
             }
             "--note" => {
-                note = Some(args.get(i + 1).ok_or_else(|| "--note requires text".to_string())?.clone());
+                note = Some(
+                    args.get(i + 1)
+                        .ok_or_else(|| "--note requires text".to_string())?
+                        .clone(),
+                );
                 i += 2;
             }
             other => {
@@ -2545,16 +3145,25 @@ fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
         state.last_source.as_deref(),
         Some(state.current_dilation()),
     );
-    let cur_feel = feelings.first().map(|r| r.name.as_str()).unwrap_or("unmapped");
+    let cur_feel = feelings
+        .first()
+        .map(|r| r.name.as_str())
+        .unwrap_or("unmapped");
     let mut store = ChapterStore::load(dir);
 
     match sub {
         "list" => {
             let list = store.list(limit);
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?
+                );
             } else if list.is_empty() {
-                println!("chapters: none recorded in {}/chapters.jsonl", dir.display());
+                println!(
+                    "chapters: none recorded in {}/chapters.jsonl",
+                    dir.display()
+                );
             } else {
                 for ch in list {
                     println!("  {}", ch.summary);
@@ -2565,7 +3174,10 @@ fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
         "current" => {
             let cur = store.current();
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&cur).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&cur).map_err(|e| e.to_string())?
+                );
             } else if let Some(ch) = cur {
                 println!("current chapter: {}", ch.summary);
             } else {
@@ -2583,7 +3195,10 @@ fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
                 .open_chapter(dir, &title, &state, cur_feel, unix_now_s())
                 .map_err(|e| e.to_string())?;
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&ch).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&ch).map_err(|e| e.to_string())?
+                );
             } else {
                 println!("opened: {}", ch.summary);
             }
@@ -2594,7 +3209,10 @@ fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
                 .close_chapter(dir, &state, cur_feel, unix_now_s(), note.as_deref())
                 .map_err(|e| e.to_string())?;
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&closed).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&closed).map_err(|e| e.to_string())?
+                );
             } else if let Some(ch) = closed {
                 println!("closed: {}", ch.summary);
             } else {
@@ -2606,7 +3224,10 @@ fn cmd_chapters(dir: &Path, args: &[String]) -> Result<(), String> {
             let chs = ChapterStore::auto_segment_from_transitions(dir, gap_s, limit.max(20))
                 .map_err(|e| e.to_string())?;
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&chs).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&chs).map_err(|e| e.to_string())?
+                );
             } else if chs.is_empty() {
                 println!("chapters auto: no transitions in {}", dir.display());
             } else {
@@ -2630,7 +3251,10 @@ fn cmd_mcp(dir: &Path) -> Result<(), String> {
 
 #[cfg(not(feature = "mcp"))]
 fn cmd_mcp(_dir: &Path) -> Result<(), String> {
-    Err("this erza-heart binary was built without MCP support (rebuild with `--features mcp`)".into())
+    Err(
+        "this erza-heart binary was built without MCP support (rebuild with `--features mcp`)"
+            .into(),
+    )
 }
 
 fn print_usage() {
@@ -2711,12 +3335,12 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                     pos.push(a.as_str());
                 }
             }
-            let path = pos
-                .first()
-                .copied()
-                .ok_or_else(|| "usage: erza-heart feed [--living] <moments.jsonl> [label]".to_string())?;
+            let path = pos.first().copied().ok_or_else(|| {
+                "usage: erza-heart feed [--living] <moments.jsonl> [label]".to_string()
+            })?;
             let label = pos.get(1).copied().unwrap_or("feed");
-            run_feed_sandbox(&dir, Path::new(path), Path::new("feed-runs"), label, living).map(|_| ())
+            run_feed_sandbox(&dir, Path::new(path), Path::new("feed-runs"), label, living)
+                .map(|_| ())
         }
         "expect" => cmd_expect(&dir, &rest[1..]),
         "rebuild-from-ledger" => cmd_expect(&dir, &["rebuild".to_string()]),
@@ -2782,10 +3406,7 @@ mod tests {
     /// and Bug #4 (idle daemon ticks must throttle redundant state.json snapshots).
     #[test]
     fn regression_inbox_triggered_flood_is_journaled_and_idle_snapshots_throttled() {
-        let dir = std::env::temp_dir().join(format!(
-            "erza_v2_daemon_flood_{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("erza_v2_daemon_flood_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let inbox = dir.join("inbox");
         std::fs::create_dir_all(&inbox).unwrap();
@@ -2829,7 +3450,10 @@ mod tests {
             &mut last_snap,
             false,
         );
-        assert!(!saved_idle, "idle tick within 60s must not hammer state.json");
+        assert!(
+            !saved_idle,
+            "idle tick within 60s must not hammer state.json"
+        );
 
         // Drop a high-push moment into inbox that triggers a phasic flood (> 0.92).
         std::fs::write(
@@ -2870,10 +3494,7 @@ mod tests {
 
     #[test]
     fn living_feed_populates_affinities_expect_and_pulse_json() {
-        let dir = std::env::temp_dir().join(format!(
-            "erza_v2_living_feed_{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("erza_v2_living_feed_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
@@ -2889,7 +3510,8 @@ mod tests {
 
         let cfg_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let sandbox_root = dir.join("runs");
-        let rec = run_feed_sandbox(cfg_dir, &feed_file, &sandbox_root, "living-test", true).unwrap();
+        let rec =
+            run_feed_sandbox(cfg_dir, &feed_file, &sandbox_root, "living-test", true).unwrap();
         assert!(rec.wall_s >= 15.0);
 
         let run_dir = sandbox_root.join("living-test");
@@ -2897,10 +3519,19 @@ mod tests {
         let state = ledger::load_snapshot(&run_dir).expect("snapshot must exist");
         let pulse = build_pulse_snapshot(&run_dir, &state, &cfg);
 
-        assert!(pulse.expect_events >= 5, "expect model must record real events");
-        assert!(pulse.affinity_count >= 1, "repeated warm resolution must form an affinity");
         assert!(
-            pulse.top_affinities.iter().any(|a| a.pattern == "resolution_home" && a.hits >= 2),
+            pulse.expect_events >= 5,
+            "expect model must record real events"
+        );
+        assert!(
+            pulse.affinity_count >= 1,
+            "repeated warm resolution must form an affinity"
+        );
+        assert!(
+            pulse
+                .top_affinities
+                .iter()
+                .any(|a| a.pattern == "resolution_home" && a.hits >= 2),
             "resolution_home must be deepened as an emergent favourite: {:?}",
             pulse.top_affinities
         );
@@ -2910,7 +3541,12 @@ mod tests {
             pulse.want.anticipation.racing
         );
         assert_eq!(
-            pulse.want.anticipation.expected_next.first().map(|e| e.stimulus.as_str()),
+            pulse
+                .want
+                .anticipation
+                .expected_next
+                .first()
+                .map(|e| e.stimulus.as_str()),
             Some("resolution_home")
         );
 
@@ -2952,14 +3588,20 @@ mod tests {
         assert_eq!(doc.expect_schema_version, 2);
 
         let doc_cfg = build_doctor_report(cfg_dir);
-        assert!(doc_cfg.coupling_edges >= 10, "expected shipped couplings.json edges, got {}", doc_cfg.coupling_edges);
+        assert!(
+            doc_cfg.coupling_edges >= 10,
+            "expected shipped couplings.json edges, got {}",
+            doc_cfg.coupling_edges
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn regression_daemon_step_reloads_external_chapter_open_and_close_and_feel_apply_respects_lock() {
-        let dir = std::env::temp_dir().join(format!("erza_v2_daemon_ch_lock_{}", std::process::id()));
+    fn regression_daemon_step_reloads_external_chapter_open_and_close_and_feel_apply_respects_lock()
+    {
+        let dir =
+            std::env::temp_dir().join(format!("erza_v2_daemon_ch_lock_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let inbox = dir.join("inbox");
         std::fs::create_dir_all(&inbox).unwrap();
@@ -3050,12 +3692,209 @@ mod tests {
             false,
         );
         let after_close = ChapterStore::load(&dir);
-        assert!(after_close.current().is_none(), "closed chapter must never be resurrected");
+        assert!(
+            after_close.current().is_none(),
+            "closed chapter must never be resurrected"
+        );
         assert_eq!(after_close.list(5)[0].status, "closed");
         assert_eq!(after_close.list(5)[0].moment_count, 1);
 
         drop(lock);
         let _ = std::fs::remove_dir_all(&dir);
     }
-}
 
+    #[test]
+    fn regression_cli_maintenance_respects_daemon_lock_routes_safely_and_persists_through_commits()
+    {
+        let dir = std::env::temp_dir().join(format!("erza_v2_maint_lock_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let inbox = dir.join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+
+        let cfg_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut cfg = ConfigState::load(cfg_dir);
+        let mut s = HeartState::new(&cfg.params);
+        let mut seen = HashSet::new();
+        let mut expect_model = ExpectModel::default();
+        let mut bruise_store = BruiseStore::default();
+        let mut affinity_store = AffinityStore::default();
+        let mut chapter_store = ChapterStore::load(&dir);
+
+        // Seed a bruise and ledger moments offline first.
+        let wound = Moment {
+            ts: 100.0,
+            source: "words".into(),
+            stimulus: "cold_dismissal".into(),
+            why: "felt unheard".into(),
+            uncertainty: 0.1,
+            surprise: 0.9,
+            pushes: [("cold".into(), 0.7), ("valence".into(), -0.6)]
+                .into_iter()
+                .collect(),
+            colour: None,
+            texture: None,
+            novelty: None,
+            lastness: None,
+            imagined: None,
+            surprise_source: None,
+        };
+        ledger::commit_moment_batch_full(
+            &dir,
+            &mut s,
+            &cfg.params,
+            &cfg.profs,
+            &mut seen,
+            std::slice::from_ref(&wound),
+            Some(&mut expect_model),
+            Some(&cfg.bruises_cfg),
+            Some(&mut bruise_store),
+            Some(&mut affinity_store),
+            Some(&cfg.couplings),
+        )
+        .unwrap();
+
+        // 1. Offline maintenance acquires & releases heart.lock cleanly when no daemon runs.
+        assert!(!dir.join("heart.lock").exists());
+        cmd_expect(&dir, &["rebuild".into()]).unwrap();
+        assert!(!dir.join("heart.lock").exists());
+        cmd_compact(&dir, &["--max-mb".into(), "16".into()]).unwrap();
+        assert!(!dir.join("heart.lock").exists());
+
+        let initial_tenderness = bruises::load_bruises(&dir)[0].tenderness;
+
+        // 2. While live daemon holds heart.lock, --offline maintenance must fail and never mutate.
+        let lock = ledger::DaemonLock::acquire(&dir).unwrap();
+        let err_compact = cmd_compact(&dir, &["--offline".into()]).unwrap_err();
+        assert!(err_compact.contains("heart.lock"));
+        let err_expect = cmd_expect(&dir, &["rebuild".into(), "--offline".into()]).unwrap_err();
+        assert!(err_expect.contains("heart.lock"));
+        let err_bruise = cmd_bruises(
+            &dir,
+            &[
+                "revisit".into(),
+                "cold_dismissal".into(),
+                "--offline".into(),
+            ],
+        )
+        .unwrap_err();
+        assert!(err_bruise.contains("heart.lock"));
+        assert!((bruises::load_bruises(&dir)[0].tenderness - initial_tenderness).abs() < 1e-12);
+
+        // 3. Live daemon control routing for bruises revisit + expect rebuild + compact.
+        let mut sync = DaemonSyncState::load(&dir);
+        let mut last_snap = Instant::now();
+
+        let (req_id, req_path) = ledger::submit_maintenance_request(
+            &dir,
+            ledger::MaintenanceAction::BruiseRevisit {
+                pattern: "cold_dismissal".into(),
+                ts: 200.0,
+            },
+        )
+        .unwrap();
+        daemon_step_with_sync(
+            &dir,
+            &mut cfg,
+            &mut s,
+            &mut seen,
+            &mut expect_model,
+            &mut bruise_store,
+            &mut affinity_store,
+            &mut chapter_store,
+            &mut sync,
+            1.0,
+            &mut last_snap,
+            false,
+        );
+        let resp =
+            ledger::wait_for_maintenance_response(&dir, &req_id, &req_path, Duration::from_secs(1))
+                .unwrap();
+        assert!(resp.ok);
+        let faded_tenderness = bruises::load_bruises(&dir)[0].tenderness;
+        assert!(
+            faded_tenderness < initial_tenderness,
+            "faded tenderness {faded_tenderness} must be < {initial_tenderness}"
+        );
+        assert_eq!(bruises::load_bruises(&dir)[0].gentle_revisits, 1);
+
+        // 4. Subsequent moment commit in the live daemon must NOT clobber the faded bruise!
+        let follow_up = Moment {
+            ts: 210.0,
+            source: "words".into(),
+            stimulus: "warm_recognition".into(),
+            why: "gentle check-in".into(),
+            uncertainty: 0.1,
+            surprise: 0.3,
+            pushes: [("warmth".into(), 0.5), ("valence".into(), 0.4)]
+                .into_iter()
+                .collect(),
+            colour: None,
+            texture: None,
+            novelty: None,
+            lastness: None,
+            imagined: None,
+            surprise_source: None,
+        };
+        ledger::commit_moment_batch_full(
+            &dir,
+            &mut s,
+            &cfg.params,
+            &cfg.profs,
+            &mut seen,
+            std::slice::from_ref(&follow_up),
+            Some(&mut expect_model),
+            Some(&cfg.bruises_cfg),
+            Some(&mut bruise_store),
+            Some(&mut affinity_store),
+            Some(&cfg.couplings),
+        )
+        .unwrap();
+        assert_eq!(bruises::load_bruises(&dir)[0].gentle_revisits, 1);
+        assert!((bruises::load_bruises(&dir)[0].tenderness - faded_tenderness).abs() < 1e-12);
+
+        // 5. FileStamp hot-reload picks up external expect_model.json changes cleanly.
+        let mut rebuilt = ExpectModel::default();
+        rebuilt.observe_moment("zack", "external_signal", 500.0);
+        rebuilt.save(&dir).unwrap();
+        daemon_step_with_sync(
+            &dir,
+            &mut cfg,
+            &mut s,
+            &mut seen,
+            &mut expect_model,
+            &mut bruise_store,
+            &mut affinity_store,
+            &mut chapter_store,
+            &mut sync,
+            1.0,
+            &mut last_snap,
+            false,
+        );
+        assert!(expect_model.unigrams.contains_key("external_signal"));
+
+        // 6. Periodic daemon compaction rotates/compacts oversized logs including bruises.jsonl.
+        sync.compact_interval = Duration::from_secs(0);
+        sync.compact_max_bytes = 50;
+        sync.compact_keep_lines = 5;
+        daemon_step_with_sync(
+            &dir,
+            &mut cfg,
+            &mut s,
+            &mut seen,
+            &mut expect_model,
+            &mut bruise_store,
+            &mut affinity_store,
+            &mut chapter_store,
+            &mut sync,
+            1.0,
+            &mut last_snap,
+            false,
+        );
+        assert!(dir.join("archive").exists());
+        assert_eq!(bruises::load_bruises(&dir).len(), 1);
+        assert_eq!(bruises::load_bruises(&dir)[0].gentle_revisits, 1);
+
+        drop(lock);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

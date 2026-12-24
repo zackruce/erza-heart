@@ -309,7 +309,13 @@ pub fn compute_want(
         .map(|b| format!("{} (tenderness {:.2})", b.pattern, b.tenderness))
         .collect();
 
-    let summary = build_summary(state.flooded, imbalance_rounded, &straining, &lacking, &anticipation);
+    let summary = build_summary(
+        state.flooded,
+        imbalance_rounded,
+        &straining,
+        &lacking,
+        &anticipation,
+    );
 
     WantReading {
         imbalance: imbalance_rounded,
@@ -402,7 +408,11 @@ mod tests {
         expect.observe("buildup_tension");
 
         let reading = compute_want(&state, &params, &profs, &sigs, &expect, &[], &[]);
-        assert!(reading.imbalance > 0.25, "tense/aching heart must show imbalance: {}", reading.imbalance);
+        assert!(
+            reading.imbalance > 0.25,
+            "tense/aching heart must show imbalance: {}",
+            reading.imbalance
+        );
         assert!(
             reading.straining.iter().any(|d| d.dial == "tension"),
             "tension must appear in straining: {:?}",

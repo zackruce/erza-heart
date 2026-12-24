@@ -124,7 +124,10 @@ pub fn generate_dreams(data_dir: &Path, state: &HeartState, cfg: &DreamConfig) -
         if let Some(br) = bruises_list.first() {
             let mut pushes = HashMap::new();
             pushes.insert("nostalgia".into(), (0.30 * cfg.push_scale).clamp(0.0, 0.35));
-            pushes.insert("ache".into(), (0.25 * br.tenderness * cfg.push_scale).clamp(0.0, 0.30));
+            pushes.insert(
+                "ache".into(),
+                (0.25 * br.tenderness * cfg.push_scale).clamp(0.0, 0.30),
+            );
             pushes.insert("wonder".into(), (0.20 * cfg.push_scale).clamp(0.0, 0.30));
             out.push(Moment {
                 ts: base_ts + out.len() as f64,
@@ -210,4 +213,3 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
-

@@ -7,7 +7,8 @@
 
 use rusqlite::{Connection, params};
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -53,10 +54,10 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
         )
         .map_err(|e| format!("schema_migrations insert: {e}"))?;
 
-        // 1. Import moments from ledger.jsonl
+        // 1. Import moments from ledger.jsonl (streamed line-by-line)
         let mut dedup_to_id: HashMap<String, i64> = HashMap::new();
         let mut last_moment_id: Option<i64> = None;
-        if let Ok(text) = fs::read_to_string(data_dir.join("ledger.jsonl")) {
+        if let Ok(file) = File::open(data_dir.join("ledger.jsonl")) {
             let mut stmt = tx
                 .prepare(
                     "INSERT OR IGNORE INTO moments
@@ -65,8 +66,21 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 )
                 .map_err(|e| format!("prepare moments: {e}"))?;
-            for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                let Ok(m) = serde_json::from_str::<Moment>(line) else {
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let n = reader
+                    .read_line(&mut line)
+                    .map_err(|e| format!("read ledger.jsonl: {e}"))?;
+                if n == 0 {
+                    break;
+                }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let Ok(m) = serde_json::from_str::<Moment>(trimmed) else {
                     stats.skipped_malformed += 1;
                     continue;
                 };
@@ -101,9 +115,9 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
             }
         }
 
-        // 2. Import transitions from transitions.jsonl
+        // 2. Import transitions from transitions.jsonl (streamed line-by-line)
         let mut tr_ts_index: Vec<(f64, i64)> = Vec::new();
-        if let Ok(text) = fs::read_to_string(data_dir.join("transitions.jsonl")) {
+        if let Ok(file) = File::open(data_dir.join("transitions.jsonl")) {
             let mut stmt = tx
                 .prepare(
                     "INSERT INTO transitions
@@ -112,8 +126,21 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 )
                 .map_err(|e| format!("prepare transitions: {e}"))?;
-            for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                let Ok(tr) = serde_json::from_str::<TransitionRecord>(line) else {
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let n = reader
+                    .read_line(&mut line)
+                    .map_err(|e| format!("read transitions.jsonl: {e}"))?;
+                if n == 0 {
+                    break;
+                }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let Ok(tr) = serde_json::from_str::<TransitionRecord>(trimmed) else {
                     stats.skipped_malformed += 1;
                     continue;
                 };
@@ -144,60 +171,94 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
             }
         }
 
+        // Preserve insertion-order last transition ID before sorting for binary search.
         let last_transition_id = tr_ts_index.last().map(|&(_, id)| id);
+        tr_ts_index.sort_by(|a, b| a.0.total_cmp(&b.0));
 
-        // 3. Import unmapped_states from unmapped_states.jsonl (link to closest transition ts)
-        if let Ok(text) = fs::read_to_string(data_dir.join("unmapped_states.jsonl")) {
-            if !text.trim().is_empty() && tr_ts_index.is_empty() {
-                tx.execute(
-                    "INSERT INTO transitions
-                     (moment_id, ts, kind, pre_now_json, post_now_json,
-                      top_feelings_json, confidence, flooded, tau_rings, felt_age_rings, wall_age_s)
-                     VALUES (NULL, 0.0, 'checkpoint', '{}', '{}', '[]', 0.0, 0, 0.0, 0.0, 0.0)",
-                    [],
+        // 3. Import unmapped_states from unmapped_states.jsonl (streamed + O(log T) binary search)
+        if let Ok(file) = File::open(data_dir.join("unmapped_states.jsonl")) {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO unmapped_states
+                     (transition_id, ts, confidence, now_json, cause_summary)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
                 )
-                .map_err(|e| format!("anchor transition: {e}"))?;
-                tr_ts_index.push((0.0, tx.last_insert_rowid()));
-            }
-            if !tr_ts_index.is_empty() {
-                let mut stmt = tx
-                    .prepare(
-                        "INSERT INTO unmapped_states
-                         (transition_id, ts, confidence, now_json, cause_summary)
-                         VALUES (?1, ?2, ?3, ?4, ?5)",
-                    )
-                    .map_err(|e| format!("prepare unmapped: {e}"))?;
-                for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                    let Ok(u) = serde_json::from_str::<UnmappedRecord>(line) else {
-                        continue;
-                    };
-                    let tr_id = tr_ts_index
-                        .iter()
-                        .min_by(|a, b| (a.0 - u.ts).abs().total_cmp(&(b.0 - u.ts).abs()))
-                        .map(|&(_, id)| id)
-                        .unwrap();
-                    let now_json = serde_json::to_string(&u.now).unwrap_or_else(|_| "{}".into());
-                    stmt.execute(params![tr_id, u.ts, u.confidence, now_json, u.cause_summary])
-                        .map_err(|e| format!("insert unmapped: {e}"))?;
-                    stats.unmapped += 1;
+                .map_err(|e| format!("prepare unmapped: {e}"))?;
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let n = reader
+                    .read_line(&mut line)
+                    .map_err(|e| format!("read unmapped_states.jsonl: {e}"))?;
+                if n == 0 {
+                    break;
                 }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let Ok(u) = serde_json::from_str::<UnmappedRecord>(trimmed) else {
+                    continue;
+                };
+                if tr_ts_index.is_empty() {
+                    tx.execute(
+                        "INSERT INTO transitions
+                         (moment_id, ts, kind, pre_now_json, post_now_json,
+                          top_feelings_json, confidence, flooded, tau_rings, felt_age_rings, wall_age_s)
+                         VALUES (NULL, 0.0, 'checkpoint', '{}', '{}', '[]', 0.0, 0, 0.0, 0.0, 0.0)",
+                        [],
+                    )
+                    .map_err(|e| format!("anchor transition: {e}"))?;
+                    tr_ts_index.push((0.0, tx.last_insert_rowid()));
+                }
+                let tr_id = nearest_transition_id(&tr_ts_index, u.ts).unwrap();
+                let now_json = serde_json::to_string(&u.now).unwrap_or_else(|_| "{}".into());
+                stmt.execute(params![
+                    tr_id,
+                    u.ts,
+                    u.confidence,
+                    now_json,
+                    u.cause_summary
+                ])
+                .map_err(|e| format!("insert unmapped: {e}"))?;
+                stats.unmapped += 1;
             }
         }
 
-        // 4. Import spans from spans.jsonl
-        if let Ok(text) = fs::read_to_string(data_dir.join("spans.jsonl")) {
+        // 4. Import spans from spans.jsonl (streamed line-by-line)
+        if let Ok(file) = File::open(data_dir.join("spans.jsonl")) {
             let mut stmt = tx
                 .prepare(
                     "INSERT INTO spans (label, wall_s, tau_rings, dilation, ended_at_utc)
                      VALUES (?1, ?2, ?3, ?4, ?5)",
                 )
                 .map_err(|e| format!("prepare spans: {e}"))?;
-            for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                let Ok(sp) = serde_json::from_str::<SpanRecord>(line) else {
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let n = reader
+                    .read_line(&mut line)
+                    .map_err(|e| format!("read spans.jsonl: {e}"))?;
+                if n == 0 {
+                    break;
+                }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let Ok(sp) = serde_json::from_str::<SpanRecord>(trimmed) else {
                     continue;
                 };
-                stmt.execute(params![sp.label, sp.wall_s, sp.tau_rings, sp.dilation, ts_now])
-                    .map_err(|e| format!("insert span: {e}"))?;
+                stmt.execute(params![
+                    sp.label,
+                    sp.wall_s,
+                    sp.tau_rings,
+                    sp.dilation,
+                    ts_now
+                ])
+                .map_err(|e| format!("insert span: {e}"))?;
                 stats.spans += 1;
             }
         }
@@ -218,8 +279,8 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
             .map_err(|e| format!("insert snapshots: {e}"))?;
         }
 
-        // 6. Import journal.md lines
-        if let Ok(jtext) = fs::read_to_string(data_dir.join("journal.md")) {
+        // 6. Import journal.md lines (streamed line-by-line)
+        if let Ok(file) = File::open(data_dir.join("journal.md")) {
             let mut stmt = tx
                 .prepare(
                     "INSERT INTO journal_entries
@@ -227,9 +288,22 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 )
                 .map_err(|e| format!("prepare journal: {e}"))?;
-            for line in jtext.lines().filter(|l| !l.trim().is_empty()) {
-                let (ts, label, tau, age) = parse_journal_line(line);
-                stmt.execute(params![last_transition_id, ts, label, tau, age, line])
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let n = reader
+                    .read_line(&mut line)
+                    .map_err(|e| format!("read journal.md: {e}"))?;
+                if n == 0 {
+                    break;
+                }
+                let trimmed = line.trim_end_matches(&['\r', '\n'][..]);
+                if trimmed.trim().is_empty() {
+                    continue;
+                }
+                let (ts, label, tau, age) = parse_journal_line(trimmed);
+                stmt.execute(params![last_transition_id, ts, label, tau, age, trimmed])
                     .map_err(|e| format!("insert journal: {e}"))?;
                 stats.journal_entries += 1;
             }
@@ -258,6 +332,30 @@ pub fn build_query_db(data_dir: &Path, db_path: &Path) -> Result<BuildStats, Str
     }
 
     Ok(stats)
+}
+
+fn nearest_transition_id(sorted: &[(f64, i64)], target_ts: f64) -> Option<i64> {
+    if sorted.is_empty() {
+        return None;
+    }
+    let idx = sorted.partition_point(|&(ts, _)| ts < target_ts);
+    if idx == 0 {
+        return Some(sorted[0].1);
+    }
+    if idx >= sorted.len() {
+        return Some(sorted[sorted.len() - 1].1);
+    }
+    let (prev_ts, prev_id) = sorted[idx - 1];
+    let (next_ts, next_id) = sorted[idx];
+    if (prev_ts - target_ts)
+        .abs()
+        .total_cmp(&(next_ts - target_ts).abs())
+        .is_le()
+    {
+        Some(prev_id)
+    } else {
+        Some(next_id)
+    }
 }
 
 fn parse_journal_line(line: &str) -> (f64, String, f64, f64) {
@@ -321,7 +419,10 @@ pub struct WhyChainRow {
     pub pushes_json: String,
 }
 
-pub fn query_feeling_history(db_path: &Path, limit: usize) -> Result<Vec<FeelingHistoryRow>, String> {
+pub fn query_feeling_history(
+    db_path: &Path,
+    limit: usize,
+) -> Result<Vec<FeelingHistoryRow>, String> {
     let conn = Connection::open(db_path).map_err(|e| format!("open db: {e}"))?;
     let mut stmt = conn
         .prepare(
@@ -405,7 +506,10 @@ pub fn query_spans(db_path: &Path) -> Result<Vec<SpanRecord>, String> {
     Ok(out)
 }
 
-pub fn query_unmapped(db_path: &Path, limit: usize) -> Result<Vec<(f64, f64, Option<String>, String)>, String> {
+pub fn query_unmapped(
+    db_path: &Path,
+    limit: usize,
+) -> Result<Vec<(f64, f64, Option<String>, String)>, String> {
     let conn = Connection::open(db_path).map_err(|e| format!("open db: {e}"))?;
     let mut stmt = conn
         .prepare(
@@ -455,7 +559,9 @@ mod tests {
             why: "older, marked".into(),
             uncertainty: 0.1,
             surprise: 0.7,
-            pushes: [("ache".into(), 0.5), ("nostalgia".into(), 0.6)].into_iter().collect(),
+            pushes: [("ache".into(), 0.5), ("nostalgia".into(), 0.6)]
+                .into_iter()
+                .collect(),
             colour: None,
             texture: None,
             novelty: None,
@@ -497,5 +603,51 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
     }
-}
 
+    #[test]
+    fn nearest_transition_binary_search_handles_boundaries_and_out_of_order_inputs() {
+        assert_eq!(nearest_transition_id(&[], 10.0), None);
+        let mut idx: Vec<(f64, i64)> = vec![(300.0, 3), (100.0, 1), (200.0, 2)];
+        idx.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+        // Before first timestamp
+        assert_eq!(nearest_transition_id(&idx, 50.0), Some(1));
+        // Exact match
+        assert_eq!(nearest_transition_id(&idx, 200.0), Some(2));
+        // Closer to left neighbor
+        assert_eq!(nearest_transition_id(&idx, 140.0), Some(1));
+        // Closer to right neighbor
+        assert_eq!(nearest_transition_id(&idx, 160.0), Some(2));
+        // Past last timestamp
+        assert_eq!(nearest_transition_id(&idx, 999.0), Some(3));
+    }
+
+    #[test]
+    fn build_query_db_inserts_anchor_when_only_unmapped_exists() {
+        use crate::dials::Dials;
+        use crate::ledger;
+
+        let dir = std::env::temp_dir().join(format!("erza_v2_query_anchor_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        ledger::append_unmapped(
+            &dir,
+            &UnmappedRecord {
+                ts: 42.0,
+                confidence: 0.1,
+                now: Dials::default(),
+                cause_summary: Some("orphan unmapped".into()),
+            },
+        )
+        .unwrap();
+
+        let db_path = dir.join("heart.db");
+        let stats = build_query_db(&dir, &db_path).unwrap();
+        assert_eq!(stats.unmapped, 1);
+        let un = query_unmapped(&db_path, 5).unwrap();
+        assert_eq!(un.len(), 1);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

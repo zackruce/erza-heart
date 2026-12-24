@@ -138,7 +138,11 @@ impl ModelPaths {
             ort_lib,
             cuda_dir,
             htdemucs_single: pick("htdemucs.onnx"),
-            htdemucs_ft_dir: if has_ft_any { Some(dir.to_path_buf()) } else { None },
+            htdemucs_ft_dir: if has_ft_any {
+                Some(dir.to_path_buf())
+            } else {
+                None
+            },
             bs_roformer_4stem: pick("bs_roformer_4stem_rhythm_fp16.onnx"),
             bs_roformer_vocals: pick("bs_roformer_ep317.onnx"),
             mel_roformer_vocals: pick("mel-roformer.fp16.onnx"),
@@ -169,9 +173,13 @@ fn auto_find_cuda_dir() -> Option<PathBuf> {
             return Some(pb);
         }
     }
-    if let Ok(cuda_path) = std::env::var("CUDA_PATH") { let pb = PathBuf::from(cuda_path).join("bin"); if pb.join("cublas64_12.dll").is_file() { return Some(pb); } }
+    if let Ok(cuda_path) = std::env::var("CUDA_PATH") {
+        let pb = PathBuf::from(cuda_path).join("bin");
+        if pb.join("cublas64_12.dll").is_file() {
+            return Some(pb);
+        }
+    }
     let candidates = [
-        
         r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4\bin",
         r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.6\bin",
     ];
@@ -223,7 +231,10 @@ impl OrtContext {
             .ok_or_else(|| "no ORT library path (--ort-lib or ORT_DYLIB_PATH)".to_string())?;
 
         if !lib_path.is_file() {
-            return Err(format!("ORT library '{}' does not exist", lib_path.display()));
+            return Err(format!(
+                "ORT library '{}' does not exist",
+                lib_path.display()
+            ));
         }
         let abs_lib = std::path::absolute(&lib_path).unwrap_or(lib_path);
 
@@ -558,7 +569,9 @@ pub fn run_hybrid_winners(
                 out[1][i] /= w;
             }
             let ot_s = st.elapsed().as_secs_f64();
-            eprintln!("ears-onnx: htdemucs_ft_other done in {ot_s:.2}s ({n_chunks} chunks on {ep})");
+            eprintln!(
+                "ears-onnx: htdemucs_ft_other done in {ot_s:.2}s ({n_chunks} chunks on {ep})"
+            );
             stems.other = out;
             other_label = format!("htdemucs_ft({ot_s:.1}s)");
         }
@@ -566,7 +579,9 @@ pub fn run_hybrid_winners(
 
     Ok((
         stems,
-        format!("hybrid-fast(vocals+drums+bass=bs_roformer_4stem[{bs_s:.1}s,{bs_ep}],other={other_label})"),
+        format!(
+            "hybrid-fast(vocals+drums+bass=bs_roformer_4stem[{bs_s:.1}s,{bs_ep}],other={other_label})"
+        ),
     ))
 }
 
@@ -659,10 +674,12 @@ pub fn run_bs_roformer_4stem(
         spec_im.extend_from_slice(&im_l);
         spec_im.extend_from_slice(&im_r);
 
-        let t_re = Tensor::<f32>::from_array(([1usize, 2, ROFORMER_BINS, ROFORMER_FRAMES], spec_re))
-            .map_err(|e| format!("bs4 t_re: {e}"))?;
-        let t_im = Tensor::<f32>::from_array(([1usize, 2, ROFORMER_BINS, ROFORMER_FRAMES], spec_im))
-            .map_err(|e| format!("bs4 t_im: {e}"))?;
+        let t_re =
+            Tensor::<f32>::from_array(([1usize, 2, ROFORMER_BINS, ROFORMER_FRAMES], spec_re))
+                .map_err(|e| format!("bs4 t_re: {e}"))?;
+        let t_im =
+            Tensor::<f32>::from_array(([1usize, 2, ROFORMER_BINS, ROFORMER_FRAMES], spec_im))
+                .map_err(|e| format!("bs4 t_im: {e}"))?;
 
         let outputs = sess
             .run(ort::inputs!["spec_real" => t_re, "spec_imag" => t_im])
@@ -837,7 +854,9 @@ pub fn run_bs_roformer_viperx_vocals(
     }
 
     let elapsed = t0.elapsed().as_secs_f64();
-    eprintln!("ears-onnx: bs_roformer_ep317 (ViperX) done in {elapsed:.2}s ({n_chunks} chunks on {ep})");
+    eprintln!(
+        "ears-onnx: bs_roformer_ep317 (ViperX) done in {elapsed:.2}s ({n_chunks} chunks on {ep})"
+    );
     Ok((out, elapsed, ep))
 }
 
@@ -1009,13 +1028,23 @@ fn measure_stem(mono: &[f32], sr: usize) -> StemMetrics {
         env.push(rms);
         dbs.push(20.0 * rms.max(1e-7).log10());
     }
-    dbs.sort_by(|a, b| a.total_cmp(b));
-    let p15 = dbs[(dbs.len() * 15 / 100).min(dbs.len().saturating_sub(1))];
-    let p85 = dbs[(dbs.len() * 85 / 100).min(dbs.len().saturating_sub(1))];
+    let (p15, p85) = if dbs.is_empty() {
+        (-140.0, -140.0)
+    } else {
+        dbs.sort_by(|a, b| a.total_cmp(b));
+        let p15 = dbs[(dbs.len() * 15 / 100).min(dbs.len().saturating_sub(1))];
+        let p85 = dbs[(dbs.len() * 85 / 100).min(dbs.len().saturating_sub(1))];
+        (p15, p85)
+    };
 
-    fluxes.sort_by(|a, b| a.total_cmp(b));
-    let f50 = fluxes[fluxes.len() / 2].max(1e-9);
-    let f95 = fluxes[(fluxes.len() * 95 / 100).min(fluxes.len().saturating_sub(1))];
+    let transient_crest = if fluxes.is_empty() {
+        0.0
+    } else {
+        fluxes.sort_by(|a, b| a.total_cmp(b));
+        let f50 = fluxes[fluxes.len() / 2].max(1e-9);
+        let f95 = fluxes[(fluxes.len() * 95 / 100).min(fluxes.len().saturating_sub(1))];
+        f95 / f50
+    };
 
     StemMetrics {
         active_rms_db: p85,
@@ -1024,7 +1053,7 @@ fn measure_stem(mono: &[f32], sr: usize) -> StemMetrics {
         low_db_rel: 10.0 * (low_e / tot_e).log10(),
         mid_db_rel: 10.0 * (mid_e / tot_e).log10(),
         high_db_rel: 10.0 * (high_e / tot_e).log10(),
-        transient_crest: f95 / f50,
+        transient_crest,
         env_10hz: env,
     }
 }
@@ -1111,7 +1140,9 @@ pub fn run_head_to_head_separation(
         let res = match run_bs_roformer_4stem(ctx, bs4, mix, false) {
             Ok(v) => Ok(v),
             Err(e) if ctx.use_cuda => {
-                eprintln!("ears-onnx: bs_roformer_4stem GPU note ({e}); retrying on 16-core CPU...");
+                eprintln!(
+                    "ears-onnx: bs_roformer_4stem GPU note ({e}); retrying on 16-core CPU..."
+                );
                 run_bs_roformer_4stem(ctx, bs4, mix, true)
             }
             Err(e) => Err(e),
@@ -1136,7 +1167,9 @@ pub fn run_head_to_head_separation(
         let res = match run_bs_roformer_viperx_vocals(ctx, vx, mix, false) {
             Ok(v) => Ok(v),
             Err(e) if ctx.use_cuda => {
-                eprintln!("ears-onnx: bs_roformer_ep317 GPU note ({e}); retrying on 16-core CPU...");
+                eprintln!(
+                    "ears-onnx: bs_roformer_ep317 GPU note ({e}); retrying on 16-core CPU..."
+                );
                 run_bs_roformer_viperx_vocals(ctx, vx, mix, true)
             }
             Err(e) => Err(e),
@@ -1159,7 +1192,9 @@ pub fn run_head_to_head_separation(
         let res = match run_mel_roformer_vocals(ctx, mel, mix, false) {
             Ok(v) => Ok(v),
             Err(e) if ctx.use_cuda => {
-                eprintln!("ears-onnx: mel_roformer_fp16 GPU note ({e}); retrying on 16-core CPU...");
+                eprintln!(
+                    "ears-onnx: mel_roformer_fp16 GPU note ({e}); retrying on 16-core CPU..."
+                );
                 run_mel_roformer_vocals(ctx, mel, mix, true)
             }
             Err(e) => Err(e),
@@ -1178,7 +1213,9 @@ pub fn run_head_to_head_separation(
     }
 
     if four_stem_candidates.is_empty() {
-        return Err("no 4-stem separation model available (need htdemucs_ft or bs_roformer_4stem)".into());
+        return Err(
+            "no 4-stem separation model available (need htdemucs_ft or bs_roformer_4stem)".into(),
+        );
     }
 
     // Reference rhythm/bass envelope from first 4-stem engine for cross-bleed checks.
@@ -1214,7 +1251,10 @@ pub fn run_head_to_head_separation(
             clarity_metric: dyn_range,
             cross_leak_corr: leak_corr,
             composite_score: score,
-            note: format!("quiet_floor={:.1}dB, mid-sub={:.1}dB, rhythm_corr={:.3}", m.silence_floor_db, sub_rej, leak_corr),
+            note: format!(
+                "quiet_floor={:.1}dB, mid-sub={:.1}dB, rhythm_corr={:.3}",
+                m.silence_floor_db, sub_rej, leak_corr
+            ),
         });
     }
     let winning_vocals_name = vocal_candidates[best_voc_idx].0.clone();
@@ -1244,10 +1284,16 @@ pub fn run_head_to_head_separation(
             clarity_metric: m.transient_crest,
             cross_leak_corr: voc_corr,
             composite_score: score,
-            note: format!("crest={:.2}x, quiet_floor={:.1}dB, vocal_corr={:.3}", m.transient_crest, m.silence_floor_db, voc_corr),
+            note: format!(
+                "crest={:.2}x, quiet_floor={:.1}dB, vocal_corr={:.3}",
+                m.transient_crest, m.silence_floor_db, voc_corr
+            ),
         });
     }
-    winners.push(("drums".into(), four_stem_candidates[best_drums_idx].0.clone()));
+    winners.push((
+        "drums".into(),
+        four_stem_candidates[best_drums_idx].0.clone(),
+    ));
     let winning_drums = four_stem_candidates[best_drums_idx].1.drums.clone();
 
     // --- BASS HEAD-TO-HEAD ---
@@ -1273,7 +1319,10 @@ pub fn run_head_to_head_separation(
             clarity_metric: dyn_range,
             cross_leak_corr: voc_corr,
             composite_score: score,
-            note: format!("low-high={:.1}dB, quiet_floor={:.1}dB, vocal_corr={:.3}", high_rej, m.silence_floor_db, voc_corr),
+            note: format!(
+                "low-high={:.1}dB, quiet_floor={:.1}dB, vocal_corr={:.3}",
+                high_rej, m.silence_floor_db, voc_corr
+            ),
         });
     }
     winners.push(("bass".into(), four_stem_candidates[best_bass_idx].0.clone()));
@@ -1288,7 +1337,8 @@ pub fn run_head_to_head_separation(
         let voc_corr = pearson_corr(&m.env_10hz, &winning_voc_env).abs();
         let drum_corr = pearson_corr(&m.env_10hz, &ref_drums_env).abs();
         let leak = 0.5 * (voc_corr + drum_corr);
-        let score = 0.60 * sub_rej - 30.0 * leak + 0.25 * (m.active_rms_db - m.silence_floor_db).clamp(0.0, 60.0);
+        let score = 0.60 * sub_rej - 30.0 * leak
+            + 0.25 * (m.active_rms_db - m.silence_floor_db).clamp(0.0, 60.0);
         if score > best_other_score {
             best_other_score = score;
             best_other_idx = idx;
@@ -1305,7 +1355,10 @@ pub fn run_head_to_head_separation(
             note: format!("mid-sub={:.1}dB, voc+drum_corr={:.3}", sub_rej, leak),
         });
     }
-    winners.push(("other".into(), four_stem_candidates[best_other_idx].0.clone()));
+    winners.push((
+        "other".into(),
+        four_stem_candidates[best_other_idx].0.clone(),
+    ));
     let winning_other = four_stem_candidates[best_other_idx].1.other.clone();
 
     let hybrid = Stems4 {
@@ -1399,7 +1452,8 @@ pub fn run_basic_pitch(
             let nv = all_note_frames[f][bin];
             let ov = all_onset_frames[f][bin];
             let is_on = nv >= 0.50;
-            let retrigger = ov >= 0.55 && active_start.map(|s| f - s >= min_frames).unwrap_or(false);
+            let retrigger =
+                ov >= 0.55 && active_start.map(|s| f - s >= min_frames).unwrap_or(false);
 
             if retrigger {
                 if let Some(s) = active_start {
@@ -1514,7 +1568,8 @@ pub fn run_allin1(
             }
         };
 
-        let tensor = match Tensor::<f32>::from_array(([1usize, 4, n_frames, 81], spec_data.clone())) {
+        let tensor = match Tensor::<f32>::from_array(([1usize, 4, n_frames, 81], spec_data.clone()))
+        {
             Ok(t) => t,
             Err(e) => {
                 last_err = e.to_string();
@@ -1553,9 +1608,7 @@ pub fn run_allin1(
         let sec_probs: Vec<f32> = sec_logits.iter().map(|&x| sigmoid(x)).collect();
         let max_prob = sec_probs.iter().copied().fold(0.0f32, f32::max);
         let mean_prob = sec_probs.iter().sum::<f32>() / sec_probs.len().max(1) as f32;
-        eprintln!(
-            "ears-onnx: {model_name} sec_prob stats: max={max_prob:.4}, mean={mean_prob:.5}"
-        );
+        eprintln!("ears-onnx: {model_name} sec_prob stats: max={max_prob:.4}, mean={mean_prob:.5}");
 
         let light = smooth_1d(&sec_probs, 5); // +-0.05 s
         let thresh = (mean_prob * 5.0).max(0.04).min(0.15);
@@ -1571,7 +1624,8 @@ pub fn run_allin1(
                     }
                 }
                 if (light[i] - local_max).abs() < 1e-6 {
-                    let raw_peak = sec_probs[i.saturating_sub(15)..=(i + 15).min(sec_probs.len() - 1)]
+                    let raw_peak = sec_probs
+                        [i.saturating_sub(15)..=(i + 15).min(sec_probs.len() - 1)]
                         .iter()
                         .copied()
                         .fold(light[i], f32::max);
@@ -1622,7 +1676,8 @@ pub fn run_allin1(
                 if sec_lbl[s] != sec_lbl[s - 1] {
                     let f_idx = s * 100;
                     if kept.iter().all(|&(k, _)| k.abs_diff(f_idx) >= 600) {
-                        let p = sec_probs[f_idx.saturating_sub(50)..=(f_idx + 50).min(n_frames - 1)]
+                        let p = sec_probs
+                            [f_idx.saturating_sub(50)..=(f_idx + 50).min(n_frames - 1)]
                             .iter()
                             .copied()
                             .fold(0.05f32, f32::max);
@@ -1638,7 +1693,10 @@ pub fn run_allin1(
             .take(12)
             .map(|&(idx, sc)| format!("{:.1}s({:.2})", idx as f64 / fps, sc))
             .collect();
-        eprintln!("ears-onnx: {model_name} boundaries: [{}]", top_dbg.join(", "));
+        eprintln!(
+            "ears-onnx: {model_name} boundaries: [{}]",
+            top_dbg.join(", ")
+        );
         boundaries.extend(kept);
 
         // Label each segment from mean `logits_function` [1, 10, n_frames] across its span.
@@ -1746,4 +1804,26 @@ fn pick_peaks_1d(logits: &[f32], thresh: f32, min_dist: usize, fps: f64) -> Vec<
         }
     }
     peaks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measure_stem_handles_empty_and_short_buffers_without_panicking() {
+        let empty = measure_stem(&[], 44_100);
+        assert!(empty.active_rms_db.is_finite());
+        assert!(empty.silence_floor_db.is_finite());
+        assert_eq!(empty.transient_crest, 0.0);
+        assert!(empty.env_10hz.is_empty());
+
+        // Shorter than N_FFT (2048 samples): fluxes is empty, dbs has 1 entry.
+        let short = vec![0.25f32; 512];
+        let m = measure_stem(&short, 44_100);
+        assert!(m.active_rms_db.is_finite());
+        assert!(m.silence_floor_db.is_finite());
+        assert_eq!(m.transient_crest, 0.0);
+        assert_eq!(m.env_10hz.len(), 1);
+    }
 }
