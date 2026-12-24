@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -147,6 +148,8 @@ def compile_track_events(
     Compile track events & patterns into Pedalboard MIDI messages and standard MIDI tuples.
     Returns (pb_msgs, midi_events, max_end_s, playable_note_count).
     """
+    if not math.isfinite(bpm) or bpm <= 0:
+        raise ValueError(f"Invalid bpm={bpm!r}: bpm must be a finite number > 0")
     sec_per_beat = 60.0 / bpm
     raw: list[tuple[float, int, mido.Message]] = []
 
@@ -190,7 +193,7 @@ def compile_track_events(
 
         strum_s = float(ev.get("strum_ms", 0.0)) / 1000.0
         for idx, midi_note in enumerate(pitches):
-            t_n_on = t_on + idx * strum_s
+            t_n_on = max(0.0, t_on + idx * strum_s)
             t_n_off = t_n_on + dur_s
             raw.append((t_n_on, 3, mido.Message("note_on", channel=0, note=midi_note, velocity=vel)))
             raw.append((t_n_off, 2, mido.Message("note_off", channel=0, note=midi_note, velocity=0)))
@@ -201,6 +204,10 @@ def compile_track_events(
         start_bar = int(pat.get("start_bar", 0))
         bars = int(pat.get("bars", 1))
         steps_per_bar = int(pat.get("steps_per_bar", 16))
+        if steps_per_bar <= 0:
+            raise ValueError(
+                f"Invalid steps_per_bar={steps_per_bar!r} in track {track.get('name', '?')!r}: must be > 0"
+            )
         step_beats = 4.0 / steps_per_bar
         base_vel = int(pat.get("vel", 92))
         swing = float(pat.get("swing", 0.0))
@@ -330,6 +337,11 @@ def slice_score_for_audition(
         if tr.get("automation"):
             ntr["automation"] = _slice_automation(tr["automation"], beat_lo, beat_hi)
         new_tracks.append(ntr)
+    if track_filter and not new_tracks:
+        available = [str(tr.get("name", "")) for tr in score.get("tracks", [])]
+        raise ValueError(
+            f"No track matched --track {track_filter!r}. Available tracks: {available}"
+        )
     out["tracks"] = new_tracks
     return out
 
@@ -464,6 +476,8 @@ def produce_score_dict(
     title = score.get("title", "untitled")
     slug = slugify(title)
     bpm = float(score.get("bpm", 100.0))
+    if not math.isfinite(bpm) or bpm <= 0:
+        raise ValueError(f"Invalid bpm={bpm!r}: bpm must be a finite number > 0")
     tail_s = float(score.get("tail_s", 3.0))
     preroll_s = 0.15
     genre_key = (genre or score.get("genre") or "pop").lower()
@@ -475,9 +489,10 @@ def produce_score_dict(
     stems_dir = render_dir / "stems"
     stems_dir.mkdir(parents=True, exist_ok=True)
 
-    # Pass 1: plan all tracks, disambiguate duplicate names, and measure total duration
+    # Pass 1: plan all tracks, disambiguate duplicate names & stem slugs, and measure total duration
     planned = []
-    seen_names: dict[str, int] = {}
+    used_names: set[str] = set()
+    used_slugs: set[str] = set()
     piece_end_s = 1.0
     sec_per_beat = 60.0 / bpm
 
@@ -485,9 +500,22 @@ def produce_score_dict(
         if tr.get("mute"):
             continue
         base_name = str(tr.get("name", tr.get("instrument", "track")))
-        cnt = seen_names.get(base_name, 0) + 1
-        seen_names[base_name] = cnt
-        name = base_name if cnt == 1 else f"{base_name}-{cnt}"
+        name = base_name
+        if name in used_names:
+            cnt = 2
+            while f"{base_name}-{cnt}" in used_names:
+                cnt += 1
+            name = f"{base_name}-{cnt}"
+        used_names.add(name)
+
+        base_slug = slugify(name)
+        stem_slug = base_slug
+        if stem_slug in used_slugs:
+            scnt = 2
+            while f"{base_slug}-{scnt}" in used_slugs:
+                scnt += 1
+            stem_slug = f"{base_slug}-{scnt}"
+        used_slugs.add(stem_slug)
 
         inst_spec = str(tr.get("instrument", "piano")).strip()
         low = inst_spec.lower()
@@ -502,7 +530,7 @@ def produce_score_dict(
                 for ev in v_events
             )
             piece_end_s = max(piece_end_s, v_end)
-            planned.append((tr, name, inst_spec, "vocal_booth", 52, False, None, None, None))
+            planned.append((tr, name, stem_slug, inst_spec, "vocal_booth", 52, False, None, None, None))
         elif low.startswith("sample:") or low == "kit":
             if not tr.get("events") and not tr.get("patterns"):
                 print(f"  [skip] {name} (0 events)", flush=True)
@@ -512,16 +540,23 @@ def produce_score_dict(
                 b = float(ev.get("beat", 0.0)) + float(ev.get("bar", 0.0)) * 4.0
                 s_end = max(s_end, (b + float(ev.get("dur", 1.0))) * sec_per_beat)
             for pat in tr.get("patterns", []):
+                spb = int(pat.get("steps_per_bar", 16))
+                if spb <= 0:
+                    raise ValueError(
+                        f"Invalid steps_per_bar={spb!r} in sample track {name!r}: must be > 0"
+                    )
                 s_end = max(s_end, (float(pat.get("start_bar", 0)) + float(pat.get("bars", 1))) * 4.0 * sec_per_beat)
             piece_end_s = max(piece_end_s, s_end)
-            planned.append((tr, name, inst_spec, "sampler", 0, True, None, None, None))
+            planned.append((tr, name, stem_slug, inst_spec, "sampler", 0, True, None, None, None))
         elif low.startswith("surge:") or low.endswith(".fxp"):
             pb_msgs, midi_events, tr_end, n_notes = compile_track_events(tr, bpm, [], False, preroll_s)
             if n_notes == 0:
                 print(f"  [skip] {name} (0 notes)", flush=True)
                 continue
             piece_end_s = max(piece_end_s, tr_end)
-            planned.append((tr, name, inst_spec, "surge", 81, False, resolve_surge_patch(inst_spec), pb_msgs, midi_events))
+            planned.append(
+                (tr, name, stem_slug, inst_spec, "surge", 81, False, resolve_surge_patch(inst_spec), pb_msgs, midi_events)
+            )
         elif low.endswith(".sfz"):
             is_d = bool(tr.get("is_drums", False))
             pb_msgs, midi_events, tr_end, n_notes = compile_track_events(tr, bpm, [], is_d, preroll_s)
@@ -530,7 +565,9 @@ def produce_score_dict(
                 continue
             piece_end_s = max(piece_end_s, tr_end)
             sfz_path = resolve_sfz_path(inst_spec)
-            planned.append((tr, name, inst_spec, "sfz", int(tr.get("gm_program", 0)), is_d, sfz_path, pb_msgs, midi_events))
+            planned.append(
+                (tr, name, stem_slug, inst_spec, "sfz", int(tr.get("gm_program", 0)), is_d, sfz_path, pb_msgs, midi_events)
+            )
         else:
             if low not in SFZ_INSTRUMENTS:
                 raise ValueError(
@@ -546,190 +583,216 @@ def produce_score_dict(
                 print(f"  [skip] {name} (0 notes)", flush=True)
                 continue
             piece_end_s = max(piece_end_s, tr_end)
-            planned.append((tr, name, inst_spec, "sfz", int(meta["gm_program"]), is_d, Path(meta["sfz"]), pb_msgs, midi_events))
+            planned.append(
+                (tr, name, stem_slug, inst_spec, "sfz", int(meta["gm_program"]), is_d, Path(meta["sfz"]), pb_msgs, midi_events)
+            )
 
     total_render_s = preroll_s + piece_end_s + tail_s
     total_samples = int(round(total_render_s * SAMPLE_RATE))
     preroll_samples = int(round(preroll_s * SAMPLE_RATE))
 
-    pool = StudioEnginePool()
     raw_stems: dict[str, np.ndarray] = {}
-    stem_meta: list[tuple[dict[str, Any], str, str, str, int, float]] = []
+    stem_meta: list[tuple[dict[str, Any], str, str, str, str, int, float]] = []
     midi_export_tracks = []
     vocal_track_names: set[str] = set()
+    sample_audio_cache: dict[tuple[Any, ...], np.ndarray] = {}
 
     print(
         f"=== Erza Studio v2: producing '{title}' ({bpm:.1f} BPM, genre={genre_key}, {piece_end_s:.1f}s + {tail_s:.1f}s tail, {len(planned)} active tracks) ===",
         flush=True,
     )
 
-    # Pass 2: render every active track + per-track FX & automation
-    for tr, name, inst_spec, kind, gm_prog, is_d, asset_path, pb_msgs, midi_events in planned:
-        t0 = time.time()
-        if kind == "vocal_booth":
-            vocal_track_names.add(name)
-            raw_audio, v_midi, ev_count = render_vocal_track(
-                tr, bpm, total_samples, SAMPLE_RATE, parse_pitch, pool=pool, preroll_s=preroll_s, guide_fallback=guide_vocals
+    with StudioEnginePool() as pool:
+        # Pass 2: render every active track + per-track FX & automation
+        for tr, name, stem_slug, inst_spec, kind, gm_prog, is_d, asset_path, pb_msgs, midi_events in planned:
+            t0 = time.time()
+            if kind == "vocal_booth":
+                vocal_track_names.add(name)
+                raw_audio, v_midi, ev_count = render_vocal_track(
+                    tr, bpm, total_samples, SAMPLE_RATE, parse_pitch, pool=pool, preroll_s=preroll_s, guide_fallback=guide_vocals
+                )
+                midi_export_tracks.append((name, gm_prog, False, v_midi))
+                asset_str = "vocal-booth"
+            elif kind == "sampler":
+                raw_audio, ev_count = render_sample_track(
+                    tr, bpm, total_samples, SAMPLE_RATE, preroll_s=preroll_s, audio_cache=sample_audio_cache
+                )
+                asset_str = inst_spec
+            else:
+                ev_count = len(midi_events)
+                raw_audio = (
+                    pool.render_sfz(asset_path, pb_msgs, total_render_s)
+                    if kind == "sfz"
+                    else pool.render_surge(asset_path, pb_msgs, total_render_s, tr.get("params"))
+                )
+                midi_export_tracks.append((name, gm_prog, is_d, midi_events))
+                asset_str = str(asset_path)
+
+            stereo = ensure_stereo(raw_audio)
+            if stereo.shape[1] < total_samples:
+                stereo = np.pad(stereo, ((0, 0), (0, total_samples - stereo.shape[1])))
+            else:
+                stereo = stereo[:, :total_samples]
+
+            proc = apply_track_fx(stereo, tr.get("mix", {}), bpm=bpm, sr=SAMPLE_RATE, pool=pool)
+            if tr.get("automation"):
+                proc = apply_automation(proc, tr["automation"], bpm=bpm, sr=SAMPLE_RATE, preroll_s=preroll_s)
+
+            raw_stems[name] = proc
+            stem_meta.append((tr, name, stem_slug, inst_spec, asset_str, ev_count, time.time() - t0))
+
+        # Pass 3: cross-track sidechain ducking
+        for tr, name, *_ in stem_meta:
+            sc = tr.get("mix", {}).get("sidechain")
+            if sc:
+                for sc_cfg in (sc if isinstance(sc, list) else [sc]):
+                    src_name = sc_cfg.get("source")
+                    if src_name in raw_stems:
+                        raw_stems[name] = apply_sidechain(raw_stems[name], raw_stems[src_name], sc_cfg, SAMPLE_RATE)
+                        print(f"  [sidechain] '{src_name}' -> ducking '{name}' ({sc_cfg.get('amount_db', 6.0)} dB)", flush=True)
+
+        # Pass 4: sum mix & export stems
+        mix_buf = np.zeros((2, total_samples), dtype=np.float32)
+        inst_buf = np.zeros((2, total_samples), dtype=np.float32)
+        vox_buf = np.zeros((2, total_samples), dtype=np.float32)
+        clean_stems: dict[str, np.ndarray] = {}
+        track_stats = []
+
+        for tr, name, stem_slug, inst_spec, asset_str, ev_count, dt in stem_meta:
+            audio = raw_stems[name]
+            mix_buf += audio
+            if name in vocal_track_names or any(w in name.lower() for w in ("vocal", "voice", "hum")):
+                vox_buf += audio
+            else:
+                inst_buf += audio
+
+            stem_clean = audio[:, preroll_samples:]
+            clean_stems[name] = stem_clean
+            stem_path = stems_dir / f"{stem_slug}.wav"
+            sf.write(str(stem_path), stem_clean.T, SAMPLE_RATE, subtype="PCM_24")
+
+            peak_db = 20.0 * math.log10(max(float(np.max(np.abs(stem_clean))), 1e-7))
+            rms_db = 20.0 * math.log10(max(float(np.sqrt(np.mean(stem_clean.astype(np.float64) ** 2))), 1e-7))
+            print(
+                f"  [ok] {name:<16} ({inst_spec:<28}) {dt:5.2f}s | peak={peak_db:5.1f} dBFS | rms={rms_db:5.1f} dBFS",
+                flush=True,
             )
-            midi_export_tracks.append((name, gm_prog, False, v_midi))
-            asset_str = "vocal-booth"
-        elif kind == "sampler":
-            raw_audio, ev_count = render_sample_track(tr, bpm, total_samples, SAMPLE_RATE, preroll_s=preroll_s)
-            asset_str = inst_spec
-        else:
-            ev_count = len(midi_events)
-            raw_audio = (
-                pool.render_sfz(asset_path, pb_msgs, total_render_s)
-                if kind == "sfz"
-                else pool.render_surge(asset_path, pb_msgs, total_render_s, tr.get("params"))
+            track_stats.append(
+                {
+                    "name": name,
+                    "instrument": inst_spec,
+                    "asset": asset_str,
+                    "events": ev_count,
+                    "render_s": round(dt, 2),
+                    "peak_dbfs": round(peak_db, 2),
+                    "rms_dbfs": round(rms_db, 2),
+                    "stem_wav": str(stem_path),
+                }
             )
-            midi_export_tracks.append((name, gm_prog, is_d, midi_events))
-            asset_str = str(asset_path)
 
-        stereo = ensure_stereo(raw_audio)
-        if stereo.shape[1] < total_samples:
-            stereo = np.pad(stereo, ((0, 0), (0, total_samples - stereo.shape[1])))
+        master_res = master_bus(
+            mix_buf[:, preroll_samples:],
+            score.get("master", {}),
+            genre=genre_key,
+            sr=SAMPLE_RATE,
+            pool=pool,
+            return_lufs_powers=True,
+        )
+        if isinstance(master_res, tuple):
+            master_clean, master_lufs_powers = master_res
         else:
-            stereo = stereo[:, :total_samples]
+            master_clean, master_lufs_powers = master_res, None
+        master_wav = render_dir / f"{slug}.wav"
+        sf.write(str(master_wav), master_clean.T, SAMPLE_RATE, subtype="PCM_24")
 
-        proc = apply_track_fx(stereo, tr.get("mix", {}), bpm=bpm, sr=SAMPLE_RATE, pool=pool)
-        if tr.get("automation"):
-            proc = apply_automation(proc, tr["automation"], bpm=bpm, sr=SAMPLE_RATE, preroll_s=preroll_s)
+        extra_exports: dict[str, str] = {}
+        if vocal_track_names:
+            inst_master = master_bus(
+                inst_buf[:, preroll_samples:], score.get("master", {}), genre=genre_key, sr=SAMPLE_RATE, pool=pool
+            )
+            inst_wav = render_dir / f"{slug}-instrumental.wav"
+            sf.write(str(inst_wav), inst_master.T, SAMPLE_RATE, subtype="PCM_24")
+            vox_wav = render_dir / f"{slug}-acapella.wav"
+            sf.write(str(vox_wav), vox_buf[:, preroll_samples:].T, SAMPLE_RATE, subtype="PCM_24")
+            extra_exports["instrumental_wav"] = str(inst_wav)
+            extra_exports["acapella_wav"] = str(vox_wav)
 
-        raw_stems[name] = proc
-        stem_meta.append((tr, name, inst_spec, asset_str, ev_count, time.time() - t0))
+        midi_path = render_dir / f"{slug}.mid"
+        export_multitrack_midi(midi_path, bpm=bpm, track_midi_list=midi_export_tracks)
 
-    # Pass 3: cross-track sidechain ducking
-    for tr, name, *_ in stem_meta:
-        sc = tr.get("mix", {}).get("sidechain")
-        if sc:
-            for sc_cfg in (sc if isinstance(sc, list) else [sc]):
-                src_name = sc_cfg.get("source")
-                if src_name in raw_stems:
-                    raw_stems[name] = apply_sidechain(raw_stems[name], raw_stems[src_name], sc_cfg, SAMPLE_RATE)
-                    print(f"  [sidechain] '{src_name}' -> ducking '{name}' ({sc_cfg.get('amount_db', 6.0)} dB)", flush=True)
+        self_moments_path = render_dir / "self_moments.jsonl"
+        n_self = write_self_moments(self_moments_path, score)
 
-    # Pass 4: sum mix & export stems
-    mix_buf = np.zeros((2, total_samples), dtype=np.float32)
-    inst_buf = np.zeros((2, total_samples), dtype=np.float32)
-    vox_buf = np.zeros((2, total_samples), dtype=np.float32)
-    clean_stems: dict[str, np.ndarray] = {}
-    track_stats = []
+        meters = analyze_mix(
+            master_clean,
+            clean_stems,
+            sr=SAMPLE_RATE,
+            genre=genre_key,
+            sections=score.get("sections"),
+            bpm=bpm,
+            precomputed_lufs_powers=master_lufs_powers,
+        )
 
-    for tr, name, inst_spec, asset_str, ev_count, dt in stem_meta:
-        audio = raw_stems[name]
-        mix_buf += audio
-        if name in vocal_track_names or any(w in name.lower() for w in ("vocal", "voice", "hum")):
-            vox_buf += audio
-        else:
-            inst_buf += audio
+        transfer_info = {}
+        if make_mp3 or make_b64_chunks:
+            transfer_info = export_mp3_and_chunks(master_wav, render_dir / f"{slug}.mp3", make_b64_chunks=make_b64_chunks)
 
-        stem_clean = audio[:, preroll_samples:]
-        clean_stems[name] = stem_clean
-        stem_path = stems_dir / f"{slugify(name)}.wav"
-        sf.write(str(stem_path), stem_clean.T, SAMPLE_RATE, subtype="PCM_24")
+        wall_s = time.time() - t_start
+        report: dict[str, Any] = {
+            "schema_version": 2,
+            "title": title,
+            "slug": slug,
+            "genre": genre_key,
+            "target_feeling": score.get("target_feeling"),
+            "why": score.get("why"),
+            "bpm": bpm,
+            "duration_s": round(master_clean.shape[1] / SAMPLE_RATE, 2),
+            "sample_rate": SAMPLE_RATE,
+            "master_wav": str(master_wav),
+            "midi_file": str(midi_path),
+            "self_moments_jsonl": str(self_moments_path),
+            "self_moments_count": n_self,
+            "master_peak_dbfs": meters["peak_dbfs"],
+            "master_rms_dbfs": meters["rms_dbfs"],
+            "master_lufs": meters["integrated_lufs"],
+            "render_wall_s": round(wall_s, 2),
+            "extra_exports": extra_exports,
+            "transfer": transfer_info,
+            "engineers_ears": meters,
+            "tracks": track_stats,
+        }
+        report_path = render_dir / "render_report.json"
+        report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-        peak_db = 20.0 * math.log10(max(float(np.max(np.abs(stem_clean))), 1e-7))
-        rms_db = 20.0 * math.log10(max(float(np.sqrt(np.mean(stem_clean.astype(np.float64) ** 2))), 1e-7))
         print(
-            f"  [ok] {name:<16} ({inst_spec:<28}) {dt:5.2f}s | peak={peak_db:5.1f} dBFS | rms={rms_db:5.1f} dBFS",
+            f"=== Master Ready ({wall_s:.1f}s) -> {master_wav} | {meters['integrated_lufs']:.1f} LUFS | "
+            f"peak={meters['peak_dbfs']:.1f} dBFS | width={meters['stereo']['stereo_width']:.2f} ===",
             flush=True,
         )
-        track_stats.append(
-            {
-                "name": name,
-                "instrument": inst_spec,
-                "asset": asset_str,
-                "events": ev_count,
-                "render_s": round(dt, 2),
-                "peak_dbfs": round(peak_db, 2),
-                "rms_dbfs": round(rms_db, 2),
-                "stem_wav": str(stem_path),
-            }
-        )
+        if meters["engineer_notes"]:
+            print("  Engineer's Ears notes:", flush=True)
+            for note in meters["engineer_notes"]:
+                print(f"    - {note}", flush=True)
+        if meters["masking_alerts"]:
+            print("  Masking alerts:", flush=True)
+            for alert in meters["masking_alerts"]:
+                print(f"    ! {alert['suggestion']}", flush=True)
 
-    master_clean = master_bus(
-        mix_buf[:, preroll_samples:], score.get("master", {}), genre=genre_key, sr=SAMPLE_RATE, pool=pool
-    )
-    master_wav = render_dir / f"{slug}.wav"
-    sf.write(str(master_wav), master_clean.T, SAMPLE_RATE, subtype="PCM_24")
+        if run_mirror or full_ears:
+            mirror_report = run_mirror_hum(
+                master_wav,
+                label=f"mirror-{slug}",
+                context=f"Erza listening back to '{title}' (target: {score.get('target_feeling', 'open')})",
+                full_ears=full_ears,
+                sandbox_heart=run_sandbox_heart,
+                sections=score.get("sections"),
+                bpm=bpm,
+                target_feeling=score.get("target_feeling"),
+            )
+            if mirror_report is not None:
+                report["mirror_feeling_report"] = mirror_report
+                report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    extra_exports: dict[str, str] = {}
-    if vocal_track_names:
-        inst_master = master_bus(
-            inst_buf[:, preroll_samples:], score.get("master", {}), genre=genre_key, sr=SAMPLE_RATE, pool=pool
-        )
-        inst_wav = render_dir / f"{slug}-instrumental.wav"
-        sf.write(str(inst_wav), inst_master.T, SAMPLE_RATE, subtype="PCM_24")
-        vox_wav = render_dir / f"{slug}-acapella.wav"
-        sf.write(str(vox_wav), vox_buf[:, preroll_samples:].T, SAMPLE_RATE, subtype="PCM_24")
-        extra_exports["instrumental_wav"] = str(inst_wav)
-        extra_exports["acapella_wav"] = str(vox_wav)
-
-    midi_path = render_dir / f"{slug}.mid"
-    export_multitrack_midi(midi_path, bpm=bpm, track_midi_list=midi_export_tracks)
-
-    self_moments_path = render_dir / "self_moments.jsonl"
-    n_self = write_self_moments(self_moments_path, score)
-
-    meters = analyze_mix(
-        master_clean, clean_stems, sr=SAMPLE_RATE, genre=genre_key, sections=score.get("sections"), bpm=bpm
-    )
-
-    transfer_info = {}
-    if make_mp3 or make_b64_chunks:
-        transfer_info = export_mp3_and_chunks(master_wav, render_dir / f"{slug}.mp3", make_b64_chunks=make_b64_chunks)
-
-    wall_s = time.time() - t_start
-    report = {
-        "schema_version": 2,
-        "title": title,
-        "slug": slug,
-        "genre": genre_key,
-        "target_feeling": score.get("target_feeling"),
-        "why": score.get("why"),
-        "bpm": bpm,
-        "duration_s": round(master_clean.shape[1] / SAMPLE_RATE, 2),
-        "sample_rate": SAMPLE_RATE,
-        "master_wav": str(master_wav),
-        "midi_file": str(midi_path),
-        "self_moments_jsonl": str(self_moments_path),
-        "self_moments_count": n_self,
-        "master_peak_dbfs": meters["peak_dbfs"],
-        "master_rms_dbfs": meters["rms_dbfs"],
-        "master_lufs": meters["integrated_lufs"],
-        "render_wall_s": round(wall_s, 2),
-        "extra_exports": extra_exports,
-        "transfer": transfer_info,
-        "engineers_ears": meters,
-        "tracks": track_stats,
-    }
-    (render_dir / "render_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-    print(
-        f"=== Master Ready ({wall_s:.1f}s) -> {master_wav} | {meters['integrated_lufs']:.1f} LUFS | "
-        f"peak={meters['peak_dbfs']:.1f} dBFS | width={meters['stereo']['stereo_width']:.2f} ===",
-        flush=True,
-    )
-    if meters["engineer_notes"]:
-        print("  Engineer's Ears notes:", flush=True)
-        for note in meters["engineer_notes"]:
-            print(f"    - {note}", flush=True)
-    if meters["masking_alerts"]:
-        print("  Masking alerts:", flush=True)
-        for alert in meters["masking_alerts"]:
-            print(f"    ! {alert['suggestion']}", flush=True)
-
-    if run_mirror or full_ears:
-        run_mirror_hum(
-            master_wav,
-            label=f"mirror-{slug}",
-            context=f"Erza listening back to '{title}' (target: {score.get('target_feeling', 'open')})",
-            full_ears=full_ears,
-            sandbox_heart=run_sandbox_heart,
-        )
-
-    pool.close()
     return report
 
 
@@ -738,13 +801,246 @@ def produce_score_dict(
 # ---------------------------------------------------------------------------
 
 
+def _read_jsonl_records(path: Path | None) -> list[dict[str, Any]]:
+    if path is None or not path.is_file():
+        return []
+    records: list[dict[str, Any]] = []
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            records.append(obj)
+    return records
+
+
+def _target_feeling_matches(feeling_name: str, target_feeling: str) -> bool:
+    norm_name = re.sub(r"[^a-z0-9]+", " ", feeling_name.lower()).strip()
+    norm_target = re.sub(r"[^a-z0-9]+", " ", target_feeling.lower()).strip()
+    if not norm_name or not norm_target:
+        return False
+    return norm_name == norm_target or norm_target in norm_name or norm_name in norm_target
+
+
+def build_mirror_feeling_report(
+    transitions_path: Path | None,
+    spans_path: Path | None,
+    sections: list[dict[str, Any]] | None = None,
+    bpm: float = 100.0,
+    target_feeling: str | None = None,
+    label: str = "",
+) -> dict[str, Any]:
+    """Parse sandboxed erza-heart feed JSONL outputs and correlate against score sections and target_feeling."""
+    transitions = _read_jsonl_records(transitions_path)
+    spans = _read_jsonl_records(spans_path)
+
+    span_summary: dict[str, Any] | None = None
+    if spans:
+        last_span = spans[-1]
+        span_summary = {
+            "label": str(last_span.get("label", label)),
+            "wall_s": round(float(last_span.get("wall_s", 0.0)), 3),
+            "tau_rings": round(float(last_span.get("tau_rings", 0.0)), 3),
+            "dilation": round(float(last_span.get("dilation", 1.0)), 4),
+        }
+
+    # Normalize timestamps relative to song start if epoch timestamps were emitted
+    raw_ts = [float(t.get("ts", 0.0)) for t in transitions]
+    ts_offset = raw_ts[0] if raw_ts and raw_ts[0] >= 1_000_000_000.0 else 0.0
+    rel_transitions: list[tuple[float, dict[str, Any]]] = [
+        (max(0.0, float(t.get("ts", 0.0)) - ts_offset), t) for t in transitions
+    ]
+
+    # Build section windows in seconds
+    sec_windows: list[tuple[dict[str, Any], float, float]] = []
+    if sections and bpm > 0 and math.isfinite(bpm):
+        sec_per_bar = (60.0 / bpm) * 4.0
+        sorted_secs = sorted(sections, key=lambda s: float(s.get("bar", 0.0)))
+        max_ts = max((t_s for t_s, _ in rel_transitions), default=0.0)
+        for idx, sec in enumerate(sorted_secs):
+            t0 = max(0.0, float(sec.get("bar", 0.0)) * sec_per_bar)
+            if idx + 1 < len(sorted_secs):
+                t1 = max(t0, float(sorted_secs[idx + 1].get("bar", 0.0)) * sec_per_bar)
+            else:
+                t1 = max(t0, max_ts)
+            sec_windows.append((sec, t0, t1))
+
+    def section_name_for_ts(t_s: float) -> str | None:
+        for idx, (sec, t0, t1) in enumerate(sec_windows):
+            is_last = idx == len(sec_windows) - 1
+            if (t0 <= t_s < t1) or (is_last and t_s >= t0):
+                return str(sec.get("name", f"section-{idx}"))
+        return None
+
+    feeling_stats: dict[str, dict[str, float]] = {}
+    dial_peaks: dict[str, float] = {}
+    flood_alerts: list[dict[str, Any]] = []
+    target_shares: list[float] = []
+    target_hits = 0
+    clean_target = target_feeling.strip() if isinstance(target_feeling, str) and target_feeling.strip() else None
+
+    for t_s, tr in rel_transitions:
+        post_now = tr.get("post_now")
+        if isinstance(post_now, dict):
+            for dial_k, dial_v in post_now.items():
+                if isinstance(dial_v, (int, float)) and math.isfinite(dial_v):
+                    prev = dial_peaks.get(dial_k)
+                    if prev is None or float(dial_v) > prev:
+                        dial_peaks[dial_k] = float(dial_v)
+
+        if bool(tr.get("flooded", False)):
+            flood_alerts.append(
+                {
+                    "ts": round(t_s, 3),
+                    "stimulus": tr.get("stimulus"),
+                    "section": section_name_for_ts(t_s),
+                }
+            )
+
+        best_target_in_tr = 0.0
+        for reading in tr.get("top_feelings") or []:
+            if not isinstance(reading, dict):
+                continue
+            fname = str(reading.get("name", "")).strip()
+            if not fname:
+                continue
+            share = float(reading.get("share", 0.0))
+            st = feeling_stats.setdefault(fname, {"sum": 0.0, "peak": 0.0, "count": 0.0})
+            st["sum"] += share
+            st["peak"] = max(st["peak"], share)
+            st["count"] += 1.0
+            if clean_target and _target_feeling_matches(fname, clean_target):
+                best_target_in_tr = max(best_target_in_tr, share)
+
+        if clean_target:
+            target_shares.append(best_target_in_tr)
+            if best_target_in_tr > 0.0:
+                target_hits += 1
+
+    n_tr = len(rel_transitions)
+    top_perceived = sorted(
+        (
+            {
+                "name": fname,
+                "avg_share": round(st["sum"] / max(1, n_tr), 4),
+                "peak_share": round(st["peak"], 4),
+                "count": int(st["count"]),
+            }
+            for fname, st in feeling_stats.items()
+        ),
+        key=lambda item: (-item["avg_share"], -item["peak_share"], item["name"]),
+    )[:8]
+
+    target_peak = round(max(target_shares), 4) if target_shares else 0.0
+    target_avg = round(sum(target_shares) / len(target_shares), 4) if target_shares else 0.0
+    target_match_score = round(0.5 * target_peak + 0.5 * target_avg, 4) if clean_target and target_shares else 0.0
+
+    section_reports: list[dict[str, Any]] = []
+    for idx, (sec, t0, t1) in enumerate(sec_windows):
+        is_last = idx == len(sec_windows) - 1
+        sec_trs = [
+            tr
+            for t_s, tr in rel_transitions
+            if (t0 <= t_s < t1) or (is_last and t_s >= t0)
+        ]
+        sec_feelings: dict[str, dict[str, float]] = {}
+        sec_dials: dict[str, float] = {}
+        sec_flooded = False
+        sec_target_shares: list[float] = []
+
+        for tr in sec_trs:
+            if bool(tr.get("flooded", False)):
+                sec_flooded = True
+            post_now = tr.get("post_now")
+            if isinstance(post_now, dict):
+                for dk, dv in post_now.items():
+                    if isinstance(dv, (int, float)) and math.isfinite(dv):
+                        prev = sec_dials.get(dk)
+                        if prev is None or float(dv) > prev:
+                            sec_dials[dk] = float(dv)
+            best_t = 0.0
+            for reading in tr.get("top_feelings") or []:
+                if not isinstance(reading, dict):
+                    continue
+                fname = str(reading.get("name", "")).strip()
+                if not fname:
+                    continue
+                share = float(reading.get("share", 0.0))
+                st = sec_feelings.setdefault(fname, {"sum": 0.0, "peak": 0.0})
+                st["sum"] += share
+                st["peak"] = max(st["peak"], share)
+                if clean_target and _target_feeling_matches(fname, clean_target):
+                    best_t = max(best_t, share)
+            if clean_target:
+                sec_target_shares.append(best_t)
+
+        sec_top = sorted(
+            (
+                {
+                    "name": fname,
+                    "avg_share": round(st["sum"] / max(1, len(sec_trs)), 4),
+                    "peak_share": round(st["peak"], 4),
+                }
+                for fname, st in sec_feelings.items()
+            ),
+            key=lambda item: (-item["avg_share"], -item["peak_share"], item["name"]),
+        )[:3]
+
+        sec_t_score = (
+            round(0.5 * max(sec_target_shares) + 0.5 * (sum(sec_target_shares) / len(sec_target_shares)), 4)
+            if clean_target and sec_target_shares
+            else 0.0
+        )
+        section_reports.append(
+            {
+                "name": str(sec.get("name", f"section-{idx}")),
+                "intent": sec.get("intent"),
+                "start_s": round(t0, 2),
+                "end_s": round(t1, 2),
+                "transition_count": len(sec_trs),
+                "top_feelings": sec_top,
+                "dial_peaks": {k: round(v, 4) for k, v in sorted(sec_dials.items())},
+                "flooded": sec_flooded,
+                "target_match_score": sec_t_score,
+            }
+        )
+
+    return {
+        "label": label,
+        "target_feeling": clean_target,
+        "transition_count": n_tr,
+        "span": span_summary,
+        "top_perceived_feelings": top_perceived,
+        "target_feeling_match": {
+            "target": clean_target,
+            "matched": target_hits > 0,
+            "match_score": target_match_score,
+            "peak_share": target_peak,
+            "avg_share": target_avg,
+            "hits": target_hits,
+        },
+        "dial_peaks": {k: round(v, 4) for k, v in sorted(dial_peaks.items())},
+        "flooded": len(flood_alerts) > 0,
+        "flooded_count": len(flood_alerts),
+        "flood_alerts": flood_alerts,
+        "sections": section_reports,
+    }
+
+
 def run_mirror_hum(
     audio_path: Path,
     label: str,
     context: str | None = None,
     full_ears: bool = False,
     sandbox_heart: bool = False,
-) -> None:
+    sections: list[dict[str, Any]] | None = None,
+    bpm: float = 100.0,
+    target_feeling: str | None = None,
+) -> dict[str, Any] | None:
     if not EARS_EXE.is_file():
         raise FileNotFoundError(f"erza-ears.exe not found at {EARS_EXE}")
     cmd = [
@@ -793,13 +1089,40 @@ def run_mirror_hum(
                 outbox_dir / rel_filename, (outbox_dir,), label="mirror moments"
             )
             print(f"=== Sandbox Heart Walk ({label}) ===", flush=True)
-            hres = subprocess.run(
-                [str(HEART_EXE), "--data-dir", str(HEART_V2_DIR / "crates" / "erza-heart"), "feed", str(moments_abs), label],
-                cwd=str(HEART_V2_DIR),
-                text=True,
-            )
-            if hres.returncode == 0:
-                shutil.rmtree(HEART_V2_DIR / "feed-runs", ignore_errors=True)
+            with tempfile.TemporaryDirectory(prefix=f"erza-mirror-{slugify(label)}-") as sandbox_tmp:
+                sandbox_dir = Path(sandbox_tmp)
+                hres = subprocess.run(
+                    [
+                        str(HEART_EXE),
+                        "--data-dir",
+                        str(HEART_V2_DIR / "crates" / "erza-heart"),
+                        "feed",
+                        "--living",
+                        str(moments_abs),
+                        label,
+                    ],
+                    cwd=str(sandbox_dir),
+                    text=True,
+                )
+                if hres.returncode == 0:
+                    feed_runs_dir = sandbox_dir / "feed-runs"
+                    transitions_path = feed_runs_dir / label / "transitions.jsonl"
+                    spans_path = feed_runs_dir / label / "spans.jsonl"
+                    if not transitions_path.is_file() and feed_runs_dir.is_dir():
+                        found_tr = sorted(feed_runs_dir.rglob("transitions.jsonl"))
+                        transitions_path = found_tr[0] if found_tr else None
+                    if not spans_path.is_file() and feed_runs_dir.is_dir():
+                        found_sp = sorted(feed_runs_dir.rglob("spans.jsonl"))
+                        spans_path = found_sp[0] if found_sp else None
+                    return build_mirror_feeling_report(
+                        transitions_path=transitions_path,
+                        spans_path=spans_path,
+                        sections=sections,
+                        bpm=bpm,
+                        target_feeling=target_feeling,
+                        label=label,
+                    )
+    return None
 
 
 def build_catalog() -> Path:
@@ -1042,10 +1365,22 @@ def main() -> None:
         else:
             print(json.dumps(get_vocal_booth_status(), indent=2))
     elif args.cmd == "audition":
+        parts = str(args.bars).split(":")
+        if len(parts) != 2:
+            ap.error(f"Invalid --bars {args.bars!r}: expected 'start:end' (two numbers separated by ':')")
+        try:
+            bar_start = float(parts[0])
+            bar_end = float(parts[1])
+        except ValueError:
+            ap.error(f"Invalid --bars {args.bars!r}: start and end must be numbers (e.g. '0:4')")
+        if not (math.isfinite(bar_start) and math.isfinite(bar_end)):
+            ap.error(f"Invalid --bars {args.bars!r}: start and end must be finite numbers")
         score_path, _ = resolve_score_input(args.score)
         score = json.loads(score_path.read_text(encoding="utf-8"))
-        b0_s, b1_s = args.bars.split(":")
-        sliced = slice_score_for_audition(score, float(b0_s), float(b1_s), track_filter=args.track)
+        try:
+            sliced = slice_score_for_audition(score, bar_start, bar_end, track_filter=args.track)
+        except ValueError as exc:
+            ap.error(str(exc))
         out_dir = RENDERS_DIR / "_auditions" / slugify(sliced["title"])
         produce_score_dict(sliced, out_dir, make_mp3=True, guide_vocals=args.guide_vocals)
     elif args.cmd == "produce":

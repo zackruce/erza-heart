@@ -15,7 +15,12 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 import pedalboard
 
-from .meters import GENRE_TARGETS, compute_lufs_and_short_term
+from .meters import (
+    GENRE_TARGETS,
+    compute_lufs_and_short_term,
+    compute_lufs_block_powers,
+    lufs_from_block_powers,
+)
 from .security import apply_plugin_params
 
 
@@ -412,6 +417,98 @@ def apply_automation(
 # ---------------------------------------------------------------------------
 
 
+def _upsample_linear_f32(ctrl: np.ndarray, n: int, chunk_size: int = 65536) -> np.ndarray:
+    """Linearly upsample a 1D uniform-grid control curve to length `n` in float32 with bounded peak RAM."""
+    if n <= 0:
+        return np.empty(0, dtype=np.float32)
+    c = np.asarray(ctrl, dtype=np.float32)
+    m = c.shape[0]
+    if m == 0:
+        return np.zeros(n, dtype=np.float32)
+    if m == 1 or n == 1:
+        return np.full(n, float(c[0]), dtype=np.float32)
+    if m == n:
+        return c.copy()
+
+    out = np.empty(n, dtype=np.float32)
+    scale = float(m - 1) / float(n - 1)
+    max_idx0 = m - 2
+    for start in range(0, n, chunk_size):
+        end = min(n, start + chunk_size)
+        pos = np.arange(start, end, dtype=np.float64) * scale
+        idx0 = np.minimum(pos.astype(np.int64), max_idx0)
+        frac = (pos - idx0).astype(np.float32)
+        c0 = c[idx0]
+        c1 = c[idx0 + 1]
+        out[start:end] = c0 + frac * (c1 - c0)
+    return out
+
+
+def _exp_release_max(x: np.ndarray, a: float, init: float = 0.0) -> np.ndarray:
+    """Chunked vectorized exponential peak-release envelope: y[i] = max(x[i], a * y[i-1])."""
+    arr = np.asarray(x, dtype=np.float64)
+    n = arr.shape[0]
+    if n == 0:
+        return np.empty(0, dtype=np.float32)
+    if a <= 0.0:
+        return np.maximum(arr, 0.0).astype(np.float32)
+    if a >= 1.0:
+        return np.maximum.accumulate(np.maximum(arr, float(init))).astype(np.float32)
+
+    # Bound chunk size so a**(-chunk) <= exp(12) (~1.6e5), preventing float64 overflow/precision loss
+    decay_rate = max(-math.log(a), 1e-9)
+    max_chunk = min(256, max(1, int(12.0 / decay_rate)))
+
+    out = np.empty(n, dtype=np.float32)
+    prev = float(init)
+    w_full = a ** np.arange(max_chunk, dtype=np.float64)
+    inv_w_full = 1.0 / w_full
+
+    for start in range(0, n, max_chunk):
+        end = min(n, start + max_chunk)
+        seg_len = end - start
+        w = w_full[:seg_len]
+        inv_w = inv_w_full[:seg_len]
+        scaled = arr[start:end] * inv_w
+        acc = np.maximum.accumulate(scaled)
+        acc = np.maximum(acc, prev * a)
+        y = acc * w
+        out[start:end] = y.astype(np.float32)
+        prev = float(y[-1])
+    return out
+
+
+def _exp_smooth_causal(x: np.ndarray, a: float, init: float = 0.0) -> np.ndarray:
+    """Chunked vectorized causal 1-pole IIR smoother: y[i] = a * y[i-1] + (1 - a) * x[i]."""
+    arr = np.asarray(x, dtype=np.float64)
+    n = arr.shape[0]
+    if n == 0:
+        return np.empty(0, dtype=np.float32)
+    if a <= 0.0:
+        return arr.astype(np.float32)
+    if a >= 1.0:
+        return np.full(n, float(init), dtype=np.float32)
+
+    decay_rate = max(-math.log(a), 1e-9)
+    max_chunk = min(256, max(1, int(12.0 / decay_rate)))
+
+    out = np.empty(n, dtype=np.float32)
+    prev = float(init)
+    one_minus_a = 1.0 - a
+    w_full = a ** np.arange(max_chunk, dtype=np.float64)
+    inv_w_full = 1.0 / w_full
+
+    for start in range(0, n, max_chunk):
+        end = min(n, start + max_chunk)
+        seg_len = end - start
+        w = w_full[:seg_len]
+        inv_w = inv_w_full[:seg_len]
+        y = w * (a * prev + one_minus_a * np.cumsum(arr[start:end] * inv_w))
+        out[start:end] = y.astype(np.float32)
+        prev = float(y[-1])
+    return out
+
+
 def apply_sidechain(
     target: np.ndarray,
     trigger: np.ndarray,
@@ -440,19 +537,14 @@ def apply_sidechain(
     a_att = math.exp(-ctrl_dt_ms / attack_ms)
     a_rel = math.exp(-ctrl_dt_ms / release_ms)
 
-    env = np.empty(n_ctrl, dtype=np.float32)
-    cur = 0.0
-    for i in range(n_ctrl):
-        x = float(block_peak[i])
-        cur = (a_att * cur + (1.0 - a_att) * x) if x > cur else (a_rel * cur + (1.0 - a_rel) * x)
-        env[i] = cur
+    rel_env = _exp_release_max(block_peak, a_rel, init=0.0)
+    env = _exp_smooth_causal(rel_env, a_att, init=0.0)
 
     env_db = 20.0 * np.log10(np.maximum(env, 1e-6))
     depth = np.clip((env_db - threshold_db) / 18.0, 0.0, 1.0)
     duck_ctrl = (10.0 ** (-(depth * amount_db) / 20.0)).astype(np.float32)
 
-    x_ctrl = np.linspace(0.0, n - 1, n_ctrl, dtype=np.float64)
-    gain_full = np.interp(np.arange(n, dtype=np.float64), x_ctrl, duck_ctrl).astype(np.float32)
+    gain_full = _upsample_linear_f32(duck_ctrl, n)
 
     out = target.copy()
     out[:, :n] *= gain_full[None, :]
@@ -496,15 +588,11 @@ def _lookahead_limiter(
     a_att = math.exp(-dt_ms / 1.5)
     a_rel = math.exp(-dt_ms / max(10.0, release_ms))
 
-    g_env = np.empty(n_ctrl, dtype=np.float32)
-    cur = 1.0
-    for i in range(n_ctrl):
-        gt = float(g_target[i])
-        cur = (a_att * cur + (1.0 - a_att) * gt) if gt < cur else (a_rel * cur + (1.0 - a_rel) * gt)
-        g_env[i] = min(cur, float(g_instant[i]))
+    gr_rel = _exp_release_max(1.0 - g_target, a_rel, init=0.0)
+    gr_smooth = _exp_smooth_causal(gr_rel, a_att, init=0.0)
+    g_env = np.minimum(1.0 - gr_smooth, g_instant).astype(np.float32)
 
-    x_ctrl = np.linspace(0.0, n - 1, n_ctrl, dtype=np.float64)
-    g_full = np.interp(np.arange(n, dtype=np.float64), x_ctrl, g_env).astype(np.float32)
+    g_full = _upsample_linear_f32(g_env, n)
     limited = stereo * g_full[None, :]
     return np.clip(limited, -ceiling_lin, ceiling_lin).astype(np.float32)
 
@@ -515,9 +603,11 @@ def master_bus(
     genre: str = "pop",
     sr: int = 44100,
     pool: Any = None,
-) -> np.ndarray:
+    return_lufs_powers: bool = False,
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     if mix_stereo.shape[1] == 0:
-        return mix_stereo
+        empty_powers = np.empty(0, dtype=np.float64)
+        return (mix_stereo, empty_powers) if return_lufs_powers else mix_stereo
     g_key = genre.lower() if genre.lower() in GENRE_TARGETS else "pop"
     target_lufs = float(master_cfg.get("target_lufs", GENRE_TARGETS[g_key]["target_lufs"]))
     ceiling_db = float(master_cfg.get("ceiling_db", -1.0))
@@ -554,15 +644,36 @@ def master_bus(
                 print(f"  [master-fx-warn] {exc} (skipping)", flush=True)
 
     # 2-pass exact ITU-R BS.1770 LUFS targeting into transparent lookahead limiter
-    cur_lufs, _ = compute_lufs_and_short_term(out, sr)
+    base_powers = compute_lufs_block_powers(out, sr)
+    cur_lufs, _ = lufs_from_block_powers(base_powers)
     if cur_lufs <= -60.0:
-        return _lookahead_limiter(out, ceiling_db=ceiling_db, sr=sr)
+        limited = _lookahead_limiter(out, ceiling_db=ceiling_db, sr=sr)
+        return (limited, base_powers) if return_lufs_powers else limited
+
+    ceiling_lin = float(10.0 ** (ceiling_db / 20.0))
+    out_peak = float(np.max(np.abs(out)))
 
     drive_db = float(np.clip(target_lufs - cur_lufs, -18.0, 18.0))
-    limited = _lookahead_limiter(out * float(10.0 ** (drive_db / 20.0)), ceiling_db=ceiling_db, sr=sr)
-    post_lufs, _ = compute_lufs_and_short_term(limited, sr)
+    gain_lin = float(10.0 ** (drive_db / 20.0))
+    if out_peak * gain_lin <= ceiling_lin:
+        limited = (out * gain_lin).astype(np.float32)
+        final_powers = np.maximum(base_powers * (gain_lin * gain_lin), 1e-12)
+        post_lufs, _ = lufs_from_block_powers(final_powers)
+    else:
+        limited = _lookahead_limiter(out * gain_lin, ceiling_db=ceiling_db, sr=sr)
+        final_powers = compute_lufs_block_powers(limited, sr)
+        post_lufs, _ = lufs_from_block_powers(final_powers)
+
     err_db = target_lufs - post_lufs
     if abs(err_db) > 0.25 and post_lufs > -60.0:
-        drive_db = float(np.clip(drive_db + err_db, -18.0, 20.0))
-        limited = _lookahead_limiter(out * float(10.0 ** (drive_db / 20.0)), ceiling_db=ceiling_db, sr=sr)
-    return limited
+        drive_db2 = float(np.clip(drive_db + err_db, -18.0, 20.0))
+        if abs(drive_db2 - drive_db) > 1e-4:
+            gain_lin2 = float(10.0 ** (drive_db2 / 20.0))
+            if out_peak * gain_lin2 <= ceiling_lin:
+                limited = (out * gain_lin2).astype(np.float32)
+                final_powers = np.maximum(base_powers * (gain_lin2 * gain_lin2), 1e-12)
+            else:
+                limited = _lookahead_limiter(out * gain_lin2, ceiling_db=ceiling_db, sr=sr)
+                final_powers = compute_lufs_block_powers(limited, sr)
+
+    return (limited, final_powers) if return_lufs_powers else limited

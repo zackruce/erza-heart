@@ -76,14 +76,14 @@ def _k_weighting_weights(freqs: np.ndarray, sr: int) -> np.ndarray:
     return (h.real * h.real + h.imag * h.imag).astype(np.float64)
 
 
-def compute_lufs_and_short_term(stereo: np.ndarray, sr: int) -> tuple[float, float]:
+def compute_lufs_block_powers(stereo: np.ndarray, sr: int) -> np.ndarray:
     """
-    Vectorized ITU-R BS.1770-4 K-weighted integrated LUFS (-70 LUFS absolute gate,
-    -10 LU relative gate) and peak 3-second short-term LUFS.
+    Compute ITU-R BS.1770-4 K-weighted 400 ms gating-block powers (100 ms hop).
+    Returns an empty float64 array when the buffer is shorter than 250 ms.
     """
     n_samples = stereo.shape[1] if stereo.ndim == 2 else 0
     if n_samples < max(64, sr // 4):
-        return -70.0, -70.0
+        return np.empty(0, dtype=np.float64)
 
     block_n = min(n_samples, int(0.4 * sr))  # 400 ms gating block
     hop_n = min(block_n, max(1, int(0.1 * sr)))  # 75% overlap (100 ms step)
@@ -108,6 +108,17 @@ def compute_lufs_and_short_term(stereo: np.ndarray, sr: int) -> tuple[float, flo
             e = (2.0 * np.sum(mag_sq, axis=-1) - mag_sq[:, 0] - mag_sq[:, -1]) / norm
             powers[b0 : b0 + len(e)] += e
 
+    return np.maximum(powers, 1e-12)
+
+
+def lufs_from_block_powers(powers: np.ndarray) -> tuple[float, float]:
+    """
+    Compute ITU-R BS.1770-4 gated integrated LUFS (-70 LUFS absolute, -10 LU relative)
+    and peak 3-second short-term LUFS from precomputed 400 ms block powers.
+    """
+    if powers.size == 0:
+        return -70.0, -70.0
+
     powers = np.maximum(powers, 1e-12)
     block_lufs = -0.691 + 10.0 * np.log10(powers)
 
@@ -128,6 +139,15 @@ def compute_lufs_and_short_term(stereo: np.ndarray, sr: int) -> tuple[float, flo
         short_term_max = integrated
 
     return round(integrated, 2), round(short_term_max, 2)
+
+
+def compute_lufs_and_short_term(stereo: np.ndarray, sr: int) -> tuple[float, float]:
+    """
+    Vectorized ITU-R BS.1770-4 K-weighted integrated LUFS (-70 LUFS absolute gate,
+    -10 LU relative gate) and peak 3-second short-term LUFS.
+    """
+    powers = compute_lufs_block_powers(stereo, sr)
+    return lufs_from_block_powers(powers)
 
 
 def compute_6band_spectrum(stereo: np.ndarray, sr: int) -> dict[str, float]:
@@ -253,6 +273,7 @@ def analyze_mix(
     genre: str = "pop",
     sections: list[dict[str, Any]] | None = None,
     bpm: float = 100.0,
+    precomputed_lufs_powers: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Run complete Engineer's Ears diagnostics on master + stems."""
     g_key = genre.lower() if genre.lower() in GENRE_TARGETS else "pop"
@@ -264,7 +285,12 @@ def analyze_mix(
     rms_db = round(20.0 * math.log10(max(rms, 1e-7)), 2)
     crest_db = round(peak_db - rms_db, 2)
 
-    int_lufs, max_st_lufs = compute_lufs_and_short_term(master, sr)
+    full_powers = (
+        precomputed_lufs_powers
+        if precomputed_lufs_powers is not None
+        else compute_lufs_block_powers(master, sr)
+    )
+    int_lufs, max_st_lufs = lufs_from_block_powers(full_powers)
     bands_db = compute_6band_spectrum(master, sr)
     mean_band = sum(bands_db.values()) / len(bands_db)
     bands_rel = {k: round(v - mean_band, 2) for k, v in bands_db.items()}
@@ -307,7 +333,17 @@ def analyze_mix(
             s1 = min(master.shape[1], int(round(t1 * sr)))
             if s1 - s0 > sr // 4:
                 chunk = master[:, s0:s1]
-                s_lufs, _ = compute_lufs_and_short_term(chunk, sr)
+                block_n = int(0.4 * sr)
+                hop_n = max(1, int(0.1 * sr))
+                if full_powers.size > 0 and master.shape[1] >= block_n and (s1 - s0) >= block_n:
+                    b0 = (s0 + hop_n - 1) // hop_n
+                    b1 = (s1 - block_n) // hop_n + 1
+                    if b0 < b1 and b0 < full_powers.size:
+                        s_lufs, _ = lufs_from_block_powers(full_powers[b0 : min(b1, full_powers.size)])
+                    else:
+                        s_lufs, _ = compute_lufs_and_short_term(chunk, sr)
+                else:
+                    s_lufs, _ = compute_lufs_and_short_term(chunk, sr)
                 s_st = compute_stereo_metrics(chunk, sr)
                 section_arc.append(
                     {
