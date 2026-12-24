@@ -468,6 +468,7 @@ fn daemon_step(
     let feeling_changed = s.last_feeling.as_deref() != Some(feeling);
     let flood_changed = s.flooded != was_flooded;
 
+    chapter_store.reload_if_changed(dir);
     if chapter_store.current().is_some() && !inbox_summary.applied_chapter_events.is_empty() {
         for (ev_ts, ev_stim, imagined) in &inbox_summary.applied_chapter_events {
             if *imagined {
@@ -2123,6 +2124,13 @@ fn cmd_feel(dir: &Path, args: &[String]) -> Result<(), String> {
     };
 
     if apply_now {
+        ensure_dir(dir).map_err(|e| format!("create data dir failed: {e}"))?;
+        let _lock = ledger::DaemonLock::acquire(dir).map_err(|e| {
+            format!(
+                "cannot --apply directly while a live daemon holds {}/heart.lock (omit --apply to queue into inbox/): {e}",
+                dir.display()
+            )
+        })?;
         let mut m = signatures::resolve(raw_moment, &cfg.sigs);
         let mut expect_model = ExpectModel::load_or_default(dir);
         if !has_explicit_surprise {
@@ -2195,12 +2203,7 @@ fn cmd_feel(dir: &Path, args: &[String]) -> Result<(), String> {
             }
         }
         let payload = serde_json::to_vec(&val).map_err(|e| e.to_string())?;
-        let fname = format!(
-            "{}_{}_feel_{}.json",
-            ts as u64,
-            std::process::id(),
-            outbox::sanitize_slug(&m.stimulus)
-        );
+        let fname = outbox::unique_inbox_filename(ts, "feel", &m.stimulus);
         let dest = inbox.join(&fname);
         outbox::atomic_write_bytes(&dest, &payload)
             .map_err(|e| format!("write inbox moment failed: {e}"))?;
@@ -2406,9 +2409,7 @@ fn cmd_simulate(dir: &Path, args: &[String]) -> Result<(), String> {
                 horizon_s = v
                     .parse::<f64>()
                     .map_err(|_| format!("invalid --horizon '{v}'"))?;
-                if !horizon_s.is_finite() || horizon_s < 0.0 {
-                    return Err("--horizon must be finite and >= 0".to_string());
-                }
+                horizon_s = simulate::validate_horizon_s(horizon_s)?;
                 i += 2;
             }
             "--no-couplings" => {
@@ -2436,6 +2437,7 @@ fn cmd_simulate(dir: &Path, args: &[String]) -> Result<(), String> {
             .map_err(|e| format!("failed reading simulate file '{}': {e}", fp.display()))?;
         steps.extend(simulate::steps_from_jsonl(&text)?);
     }
+    simulate::validate_steps(&steps)?;
     if steps.is_empty() && horizon_s <= 0.0 {
         return Err(
             "usage: erza-heart simulate [--seq \"stim[:gap_s[:source]],...\"] [--file moments.jsonl] [--horizon S] [--no-couplings] [--json]".to_string(),
@@ -2952,6 +2954,107 @@ mod tests {
         let doc_cfg = build_doctor_report(cfg_dir);
         assert!(doc_cfg.coupling_edges >= 10, "expected shipped couplings.json edges, got {}", doc_cfg.coupling_edges);
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn regression_daemon_step_reloads_external_chapter_open_and_close_and_feel_apply_respects_lock() {
+        let dir = std::env::temp_dir().join(format!("erza_v2_daemon_ch_lock_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let inbox = dir.join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+
+        let cfg_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut cfg = ConfigState::load(cfg_dir);
+        let mut s = HeartState::new(&cfg.params);
+        let mut seen = HashSet::new();
+        let mut expect_model = ExpectModel::default();
+        let mut bruise_store = BruiseStore::default();
+        let mut affinity_store = AffinityStore::default();
+        let mut chapter_store = ChapterStore::load(&dir);
+        let mut last_snap = Instant::now();
+
+        // 1. Live daemon holds heart.lock; CLI `feel --apply` must fail fast and leave state.json untouched.
+        let lock = ledger::DaemonLock::acquire(&dir).unwrap();
+        let apply_err = cmd_feel(
+            &dir,
+            &[
+                "warm_recognition".into(),
+                "--why".into(),
+                "should be blocked".into(),
+                "--apply".into(),
+            ],
+        )
+        .unwrap_err();
+        assert!(apply_err.contains("heart.lock"));
+        assert!(!dir.join("state.json").exists());
+
+        // 2. External CLI opens ch_0001 while daemon is running.
+        let mut cli_ch = ChapterStore::load(&dir);
+        cli_ch
+            .open_chapter(&dir, "live-chapter", &s, "steady", unix_now_s())
+            .unwrap();
+
+        // Queue a moment into inbox and run one daemon_step.
+        cmd_feel(
+            &dir,
+            &[
+                "warm_recognition".into(),
+                "--why".into(),
+                "arrived during live chapter".into(),
+            ],
+        )
+        .unwrap();
+        daemon_step(
+            &dir,
+            &mut cfg,
+            &mut s,
+            &mut seen,
+            &mut expect_model,
+            &mut bruise_store,
+            &mut affinity_store,
+            &mut chapter_store,
+            1.0,
+            &mut last_snap,
+            false,
+        );
+        let after_open = ChapterStore::load(&dir);
+        assert_eq!(after_open.current().map(|c| c.moment_count), Some(1));
+
+        // 3. External CLI closes ch_0001 while daemon is running.
+        cli_ch
+            .close_chapter(&dir, &s, "content", unix_now_s(), Some("finished"))
+            .unwrap();
+
+        // Queue another moment and run daemon_step: closed chapter must NOT be resurrected.
+        cmd_feel(
+            &dir,
+            &[
+                "buildup_tension".into(),
+                "--why".into(),
+                "after chapter close".into(),
+            ],
+        )
+        .unwrap();
+        daemon_step(
+            &dir,
+            &mut cfg,
+            &mut s,
+            &mut seen,
+            &mut expect_model,
+            &mut bruise_store,
+            &mut affinity_store,
+            &mut chapter_store,
+            1.0,
+            &mut last_snap,
+            false,
+        );
+        let after_close = ChapterStore::load(&dir);
+        assert!(after_close.current().is_none(), "closed chapter must never be resurrected");
+        assert_eq!(after_close.list(5)[0].status, "closed");
+        assert_eq!(after_close.list(5)[0].moment_count, 1);
+
+        drop(lock);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
