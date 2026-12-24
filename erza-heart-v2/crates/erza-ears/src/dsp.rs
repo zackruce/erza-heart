@@ -154,8 +154,10 @@ fn extract_frames(samples: &[f32], sr: usize, planner: &mut RealFftPlanner<f32>)
             bin_pc[k] = (midi.round() as i32).rem_euclid(12) as u8;
         }
     }
-    let hz_to_bin_lo = |hz: f32| -> usize { ((hz / bin_hz_step).ceil() as usize).clamp(1, NUM_BINS - 1) };
-    let hz_to_bin_hi = |hz: f32| -> usize { ((hz / bin_hz_step).floor() as usize).clamp(1, NUM_BINS - 1) };
+    let hz_to_bin_lo =
+        |hz: f32| -> usize { ((hz / bin_hz_step).ceil() as usize).clamp(1, NUM_BINS - 1) };
+    let hz_to_bin_hi =
+        |hz: f32| -> usize { ((hz / bin_hz_step).floor() as usize).clamp(1, NUM_BINS - 1) };
     let (sub_lo, sub_hi) = (hz_to_bin_lo(30.0), hz_to_bin_hi(110.0));
     let (mid_lo, mid_hi) = (hz_to_bin_lo(150.0), hz_to_bin_hi(500.0));
     let (high_lo, high_hi) = (hz_to_bin_lo(2000.0), hz_to_bin_hi(8000.0));
@@ -604,7 +606,10 @@ pub fn analyze_full(
                     emit_dsp(
                         f.t,
                         DspSig::AcousticStartle,
-                        format!("sudden +{:.1} dB transient out of silence", f.rms_db - prev.rms_db),
+                        format!(
+                            "sudden +{:.1} dB transient out of silence",
+                            f.rms_db - prev.rms_db
+                        ),
                         0.15,
                         0.80,
                         None,
@@ -626,7 +631,10 @@ pub fn analyze_full(
             emit_dsp(
                 ts,
                 DspSig::DynamicSwell,
-                format!("RMS surged +{:.1} dB over trailing 4s baseline to {:.1} dBFS", surge, mix_rms[s]),
+                format!(
+                    "RMS surged +{:.1} dB over trailing 4s baseline to {:.1} dBFS",
+                    surge, mix_rms[s]
+                ),
                 0.10,
                 0.60,
                 None,
@@ -688,7 +696,10 @@ pub fn analyze_full(
                         push_candidate(
                             f.t,
                             "resolution_home",
-                            format!("Drums slammed back after {:.1}s breakdown; review if resolution felt earned.", drum_drop_s),
+                            format!(
+                                "Drums slammed back after {:.1}s breakdown; review if resolution felt earned.",
+                                drum_drop_s
+                            ),
                             0.65,
                             12.0,
                         );
@@ -770,11 +781,19 @@ pub fn analyze_full(
                     sub_dropout_s += dt_f;
                 }
             } else {
-                if saw_sub && sub_dropout_s >= 1.5 && sub_ratio >= 0.25 && f.rms_db > mix_med_db - 6.0 {
+                if saw_sub
+                    && sub_dropout_s >= 1.5
+                    && sub_ratio >= 0.25
+                    && f.rms_db > mix_med_db - 6.0
+                {
                     emit_dsp(
                         f.t,
                         DspSig::KickReturns,
-                        format!("low-band returned ({:.0}% sub-band) after {:.1}s dropout", sub_ratio * 100.0, sub_dropout_s),
+                        format!(
+                            "low-band returned ({:.0}% sub-band) after {:.1}s dropout",
+                            sub_ratio * 100.0,
+                            sub_dropout_s
+                        ),
                         0.15,
                         0.65,
                         None,
@@ -797,7 +816,11 @@ pub fn analyze_full(
                         emit_dsp(
                             entry_t,
                             DspSig::SubBassGroove,
-                            format!("sub-bass groove entered ({:.0}% energy at {:.1} dBFS)", sub_ratio * 100.0, f.rms_db),
+                            format!(
+                                "sub-bass groove entered ({:.0}% energy at {:.1} dBFS)",
+                                sub_ratio * 100.0,
+                                f.rms_db
+                            ),
                             0.20,
                             0.45,
                             None,
@@ -998,7 +1021,10 @@ pub fn analyze_full(
             emit_dsp(
                 s as f64,
                 DspSig::ChordChange,
-                format!("harmonic chord transition (chroma distance {:.2})", chroma_dist),
+                format!(
+                    "harmonic chord transition (chroma distance {:.2})",
+                    chroma_dist
+                ),
                 0.25,
                 (0.35 + 0.5 * chroma_dist).min(0.85),
                 None,
@@ -1008,7 +1034,10 @@ pub fn analyze_full(
                 push_candidate(
                     s as f64,
                     "deceptive_cadence_beautiful",
-                    format!("Sharp harmonic shift (chroma distance {:.2}); review for crafted deceptive cadence.", chroma_dist),
+                    format!(
+                        "Sharp harmonic shift (chroma distance {:.2}); review for crafted deceptive cadence.",
+                        chroma_dist
+                    ),
                     0.55,
                     15.0,
                 );
@@ -1061,7 +1090,9 @@ pub fn analyze_full(
                 None,
                 16.0,
             );
-        } else if (0.72..0.86).contains(&best_sim)
+        }
+
+        if (0.72..0.86).contains(&best_sim)
             && (timbre_cent[s] - timbre_cent[best_past]).abs() > 300.0
         {
             push_candidate(
@@ -1188,7 +1219,10 @@ pub fn analyze_full(
                 emit_dsp(
                     s as f64,
                     DspSig::MinorSecond,
-                    format!("sustained adjacent semitone chroma pair (min weight {:.2})", max_adj),
+                    format!(
+                        "sustained adjacent semitone chroma pair (min weight {:.2})",
+                        max_adj
+                    ),
                     0.35,
                     0.55,
                     None,
@@ -1237,7 +1271,8 @@ pub fn analyze_full(
         let mut shift_t = 0.0f64;
         for &(t, bpm) in &local_bpms {
             let rel = (bpm - anchor_bpm).abs() / anchor_bpm;
-            let is_octave = (bpm / anchor_bpm - 0.5).abs() < 0.06 || (bpm / anchor_bpm - 2.0).abs() < 0.12;
+            let is_octave =
+                (bpm / anchor_bpm - 0.5).abs() < 0.06 || (bpm / anchor_bpm - 2.0).abs() < 0.12;
             if rel >= 0.06 && !is_octave {
                 if sustain == 0 {
                     shift_t = t;
@@ -1307,11 +1342,7 @@ pub fn analyze_full(
 }
 
 /// Multi-scale checkerboard DSP fallback segmentation (used only when `allin1` ONNX is absent).
-fn dsp_fallback_sections(
-    chroma: &[[f64; 12]],
-    rms: &[f64],
-    duration_s: f64,
-) -> Vec<SectionSpan> {
+fn dsp_fallback_sections(chroma: &[[f64; 12]], rms: &[f64], duration_s: f64) -> Vec<SectionSpan> {
     let n = chroma.len();
     let mut starts: Vec<(usize, f64)> = vec![(0, 0.0)];
     let half = 4usize; // 4s before vs 4s after
@@ -1381,17 +1412,14 @@ fn cosine12(a: &[f64; 12], b: &[f64; 12]) -> f64 {
     }
 }
 
-fn estimate_bpm_fft(
-    frames: &[FrameFeat],
-    fps: f64,
-    planner: &mut RealFftPlanner<f32>,
-) -> f64 {
+fn estimate_bpm_fft(frames: &[FrameFeat], fps: f64, planner: &mut RealFftPlanner<f32>) -> f64 {
     let n = frames.len();
     if n < 32 {
         return 0.0;
     }
     let min_lag = ((60.0 / 180.0) * fps).round() as usize;
-    let max_lag = ((60.0 / 60.0) * fps).round().min((n / 2) as f64) as usize;
+    // 60 BPM = 1 beat/sec -> lag = fps.
+    let max_lag = fps.round().min((n / 2) as f64) as usize;
     if min_lag >= max_lag {
         return 0.0;
     }
@@ -1625,5 +1653,53 @@ mod tests {
             "expected median IBI ~0.50s, got {med_ibi:.3}s"
         );
     }
-}
 
+    #[test]
+    fn motif_variation_in_072_to_082_emits_candidate_only_and_never_moment() {
+        // Synthesize a 16-second clip at 44.1 kHz:
+        // - 0..2s: C major triad (C4, E4, G4) with low spectral centroid (pure fundamentals).
+        // - 2..13s: silent / contrasting span.
+        // - 13..16s: C major + D (or C+E+G with partial altered pitch + bright upper harmonics)
+        //   so chroma cosine similarity falls in 0.72..0.82 AND spectral centroid shifts by > 300 Hz.
+        let sr = 44_100usize;
+        let dur_s = 16usize;
+        let mut mono = vec![0.0f32; sr * dur_s];
+
+        // 0..2s: C5 (523.25 Hz), E5 (659.25 Hz), G5 (783.99 Hz) -> centroid ~655 Hz
+        for i in 0..(2 * sr) {
+            let t = i as f32 / sr as f32;
+            mono[i] = 0.25 * (2.0 * PI * 523.25 * t).sin()
+                + 0.25 * (2.0 * PI * 659.25 * t).sin()
+                + 0.25 * (2.0 * PI * 783.99 * t).sin();
+        }
+
+        // 13..16s: C6 (1046.50 Hz), E6 (1318.51 Hz), A6 (1760.00 Hz) -> centroid ~1320 Hz (>300 Hz shift)
+        // Shares C & E with C5+E5+G5, placing chroma cosine similarity strictly inside 0.72..0.82.
+        for i in (13 * sr)..(16 * sr) {
+            let t = i as f32 / sr as f32;
+            mono[i] = 0.28 * (2.0 * PI * 1046.50 * t).sin()
+                + 0.28 * (2.0 * PI * 1318.51 * t).sin()
+                + 0.20 * (2.0 * PI * 1760.00 * t).sin();
+        }
+
+        let sigs = HashMap::new();
+        let out = analyze_mono(&mono, sr, &sigs);
+
+        let motif_cands: Vec<_> = out
+            .candidates
+            .iter()
+            .filter(|c| c.suggested_annotation == "motif_return_changed")
+            .collect();
+        assert!(
+            !motif_cands.is_empty(),
+            "expected motif_return_changed candidate for 0.72..0.82 partial match with timbre shift; got candidates: {:?}",
+            out.candidates
+        );
+        assert!(
+            out.moments
+                .iter()
+                .all(|m| m.stimulus != "motif_return_changed"),
+            "motif_return_changed must remain annotation-only (candidates.json, never moments)"
+        );
+    }
+}

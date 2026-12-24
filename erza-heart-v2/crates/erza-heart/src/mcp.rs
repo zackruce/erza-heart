@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::affinities::{self, AffinityStore};
@@ -133,46 +133,229 @@ pub fn tools_manifest() -> Value {
     })
 }
 
-fn load_configs(data_dir: &Path, config_dir: &Path) -> (
-    Params,
-    HashMap<String, signatures::Signature>,
-    Vec<profiles::Profile>,
-    BruiseConfig,
-    CouplingMatrix,
-) {
-    let cfg = if config_dir.join("profiles.json").exists() || config_dir.join("params.json").exists() {
-        config_dir
-    } else {
-        data_dir
-    };
-    let (params, _) = Params::load_checked(cfg);
-    let sigs = signatures::load_signatures(cfg);
-    let profs = profiles::load_profiles(cfg);
-    let (b_cfg, _) = BruiseConfig::load_checked(cfg);
-    let (couplings, _) = CouplingMatrix::load_checked(cfg);
-    (params, sigs, profs, b_cfg, couplings)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FileStamp {
+    modified: SystemTime,
+    len: u64,
+    #[cfg(unix)]
+    ino: u64,
 }
 
-fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Result<Value, String> {
-    let (params, sigs, profs, b_cfg, couplings) = load_configs(data_dir, config_dir);
+fn stamp_of(path: &Path) -> Option<FileStamp> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta.modified().ok()?;
+    let len = meta.len();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(FileStamp {
+            modified,
+            len,
+            ino: meta.ino(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Some(FileStamp { modified, len })
+    }
+}
+
+/// Cached config bundle + compiled profiles for the stdio MCP server.
+/// Reloads individual config files only when their metadata stamp changes and
+/// NEVER writes to `stdout` (which carries JSON-RPC 2.0 frames).
+pub struct McpConfigCache {
+    data_dir: PathBuf,
+    config_dir: PathBuf,
+    params: Params,
+    sigs: HashMap<String, signatures::Signature>,
+    profs: Vec<profiles::Profile>,
+    compiled_profs: profiles::CompiledProfiles,
+    bruises_cfg: BruiseConfig,
+    couplings: CouplingMatrix,
+    params_stamp: Option<FileStamp>,
+    sigs_stamp: Option<FileStamp>,
+    profs_stamp: Option<FileStamp>,
+    bruises_stamp: Option<FileStamp>,
+    couplings_stamp: Option<FileStamp>,
+}
+
+impl McpConfigCache {
+    fn resolve_cfg_dir<'a>(data_dir: &'a Path, config_dir: &'a Path) -> &'a Path {
+        if config_dir.join("profiles.json").exists() || config_dir.join("params.json").exists() {
+            config_dir
+        } else {
+            data_dir
+        }
+    }
+
+    pub fn load(data_dir: &Path, config_dir: &Path) -> Self {
+        let cfg = Self::resolve_cfg_dir(data_dir, config_dir);
+        let (params, pw) = Params::load_checked(cfg);
+        for w in pw {
+            eprintln!("warning: mcp config: {w}");
+        }
+        let sigs = signatures::load_signatures(cfg);
+        let profs = profiles::load_profiles(cfg);
+        let compiled_profs = profiles::CompiledProfiles::from_profiles(&profs);
+        let (bruises_cfg, bw) = BruiseConfig::load_checked(cfg);
+        for w in bw {
+            eprintln!("warning: mcp config: {w}");
+        }
+        let (couplings, cw) = CouplingMatrix::load_checked(cfg);
+        for w in cw {
+            eprintln!("warning: mcp config: {w}");
+        }
+        McpConfigCache {
+            data_dir: data_dir.to_path_buf(),
+            config_dir: config_dir.to_path_buf(),
+            params,
+            sigs,
+            profs,
+            compiled_profs,
+            bruises_cfg,
+            couplings,
+            params_stamp: stamp_of(&cfg.join("params.json")),
+            sigs_stamp: stamp_of(&cfg.join("signatures.json")),
+            profs_stamp: stamp_of(&cfg.join("profiles.json")),
+            bruises_stamp: stamp_of(&cfg.join("bruises_config.json")),
+            couplings_stamp: stamp_of(&cfg.join("couplings.json")),
+        }
+    }
+
+    pub fn reload_if_changed(&mut self) -> usize {
+        let cfg = Self::resolve_cfg_dir(&self.data_dir, &self.config_dir).to_path_buf();
+        let mut reloaded = 0usize;
+
+        let ps = stamp_of(&cfg.join("params.json"));
+        if ps != self.params_stamp && ps.is_some() {
+            self.params_stamp = ps;
+            if let Ok(text) = std::fs::read_to_string(cfg.join("params.json")) {
+                match serde_json::from_str::<Params>(&text) {
+                    Ok(p) if p.validate().is_ok() => {
+                        self.params = p;
+                        reloaded += 1;
+                    }
+                    Ok(_) => eprintln!(
+                        "warning: mcp hot-reload params.json failed validation; keeping previous"
+                    ),
+                    Err(e) => eprintln!(
+                        "warning: mcp hot-reload params.json parse error ({e}); keeping previous"
+                    ),
+                }
+            }
+        }
+
+        let ss = stamp_of(&cfg.join("signatures.json"));
+        if ss != self.sigs_stamp && ss.is_some() {
+            self.sigs_stamp = ss;
+            if let Ok(text) = std::fs::read_to_string(cfg.join("signatures.json")) {
+                match serde_json::from_str::<HashMap<String, signatures::Signature>>(&text) {
+                    Ok(s) => {
+                        self.sigs = s;
+                        reloaded += 1;
+                    }
+                    Err(e) => eprintln!(
+                        "warning: mcp hot-reload signatures.json parse error ({e}); keeping previous"
+                    ),
+                }
+            }
+        }
+
+        let prs = stamp_of(&cfg.join("profiles.json"));
+        if prs != self.profs_stamp && prs.is_some() {
+            self.profs_stamp = prs;
+            if let Ok(text) = std::fs::read_to_string(cfg.join("profiles.json")) {
+                match serde_json::from_str::<Vec<profiles::Profile>>(&text) {
+                    Ok(p) if !p.is_empty() => {
+                        self.compiled_profs = profiles::CompiledProfiles::from_profiles(&p);
+                        self.profs = p;
+                        reloaded += 1;
+                    }
+                    Ok(_) => {
+                        eprintln!("warning: mcp hot-reload profiles.json empty; keeping previous")
+                    }
+                    Err(e) => eprintln!(
+                        "warning: mcp hot-reload profiles.json parse error ({e}); keeping previous"
+                    ),
+                }
+            }
+        }
+
+        let bs = stamp_of(&cfg.join("bruises_config.json"));
+        if bs != self.bruises_stamp && bs.is_some() {
+            self.bruises_stamp = bs;
+            if let Ok(text) = std::fs::read_to_string(cfg.join("bruises_config.json")) {
+                match serde_json::from_str::<BruiseConfig>(&text) {
+                    Ok(b) if b.validate().is_ok() => {
+                        self.bruises_cfg = b;
+                        reloaded += 1;
+                    }
+                    Ok(_) => eprintln!(
+                        "warning: mcp hot-reload bruises_config.json failed validation; keeping previous"
+                    ),
+                    Err(e) => eprintln!(
+                        "warning: mcp hot-reload bruises_config.json parse error ({e}); keeping previous"
+                    ),
+                }
+            }
+        }
+
+        let cs = stamp_of(&cfg.join("couplings.json"));
+        if cs != self.couplings_stamp && cs.is_some() {
+            self.couplings_stamp = cs;
+            let (mat, warns) = CouplingMatrix::load_checked(&cfg);
+            if warns.is_empty() {
+                self.couplings = mat;
+                reloaded += 1;
+            } else {
+                for w in warns {
+                    eprintln!("warning: mcp hot-reload {w}; keeping previous");
+                }
+            }
+        }
+
+        reloaded
+    }
+}
+
+fn call_tool(
+    name: &str,
+    args: &Value,
+    data_dir: &Path,
+    cache: &mut McpConfigCache,
+) -> Result<Value, String> {
+    if !matches!(name, "heart_arc" | "heart_expect") {
+        cache.reload_if_changed();
+    }
     match name {
         "heart_pulse" => {
-            let state = ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&params));
+            let state =
+                ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&cache.params));
             let now = state.now();
-            let (feelings, conf, resting) = profiles::recognise_with_baseline(
-                &profs,
+            let (top3, resting) = cache.compiled_profs.recognise_top3_with_baseline(
                 &now,
-                &params.baseline,
+                &cache.params.baseline,
                 state.last_source.as_deref(),
                 Some(state.current_dilation()),
             );
+            let conf = top3.confidence;
+            let feelings = top3.to_readings();
             let expect = ExpectModel::load_or_default(data_dir);
             let br = bruises::load_bruises(data_dir);
             let af = affinities::load_affinities(data_dir);
-            let w = want::compute_want(&state, &params, &profs, &sigs, &expect, &br, &af);
-            let recent_arc = arc::compute_arc(data_dir, 12).unwrap_or_else(|_| arc::summarize_arc(&[]));
+            let w = want::compute_want(
+                &state,
+                &cache.params,
+                &cache.profs,
+                &cache.sigs,
+                &expect,
+                &br,
+                &af,
+            );
+            let recent_arc =
+                arc::compute_arc(data_dir, 12).unwrap_or_else(|_| arc::summarize_arc(&[]));
             let ist_h = ist_hour_from_unix(state.last_tick_ts.unwrap_or_else(unix_now_s));
-            let (_, ist_phase) = modulated_baseline_for_ist_hour(&params.baseline, ist_h);
+            let (_, ist_phase) = modulated_baseline_for_ist_hour(&cache.params.baseline, ist_h);
             Ok(json!({
                 "feelings": feelings,
                 "confidence": (conf * 1000.0).round() / 1000.0,
@@ -190,23 +373,40 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
             }))
         }
         "heart_narrate" => {
-            let style = args.get("style").and_then(|v| v.as_str()).unwrap_or("default");
+            let style = args
+                .get("style")
+                .and_then(|v| v.as_str())
+                .unwrap_or("default");
             let want_delta = args.get("delta").and_then(|v| v.as_bool()).unwrap_or(false);
-            let state = ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&params));
+            let state =
+                ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&cache.params));
             let now = state.now();
-            let (feelings, conf, resting) = profiles::recognise_with_baseline(
-                &profs,
+            let (top3, resting) = cache.compiled_profs.recognise_top3_with_baseline(
                 &now,
-                &params.baseline,
+                &cache.params.baseline,
                 state.last_source.as_deref(),
                 Some(state.current_dilation()),
             );
-            let primary = feelings.first().map(|r| r.name.clone()).unwrap_or_else(|| "unmapped".into());
+            let conf = top3.confidence;
+            let primary = if top3.count > 0 {
+                top3.names[0].to_string()
+            } else {
+                "unmapped".into()
+            };
             let expect = ExpectModel::load_or_default(data_dir);
             let br = bruises::load_bruises(data_dir);
             let af = affinities::load_affinities(data_dir);
-            let w = want::compute_want(&state, &params, &profs, &sigs, &expect, &br, &af);
-            let recent_arc = arc::compute_arc(data_dir, 8).unwrap_or_else(|_| arc::summarize_arc(&[]));
+            let w = want::compute_want(
+                &state,
+                &cache.params,
+                &cache.profs,
+                &cache.sigs,
+                &expect,
+                &br,
+                &af,
+            );
+            let recent_arc =
+                arc::compute_arc(data_dir, 8).unwrap_or_else(|_| arc::summarize_arc(&[]));
 
             let text = match style {
                 "compact" => format!(
@@ -228,7 +428,10 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                     } else {
                         " Let tone follow the undercurrent rather than announcing feelings."
                     };
-                    format!("Subtext ({primary}, imb {:.2}):{tempo_hint}{guard_hint}", w.imbalance)
+                    format!(
+                        "Subtext ({primary}, imb {:.2}):{tempo_hint}{guard_hint}",
+                        w.imbalance
+                    )
                 }
                 _ => format!(
                     "Currently {primary} (conf {conf:.2}, flooded={}). Pull: {}. Recent arc: {}.",
@@ -263,9 +466,20 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                 .get("stimulus")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "missing required string field 'stimulus'".to_string())?;
-            let why = args.get("why").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let source = args.get("source").and_then(|v| v.as_str()).unwrap_or("self").to_string();
-            let uncertainty = args.get("uncertainty").and_then(|v| v.as_f64()).unwrap_or(0.10);
+            let why = args
+                .get("why")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let source = args
+                .get("source")
+                .and_then(|v| v.as_str())
+                .unwrap_or("self")
+                .to_string();
+            let uncertainty = args
+                .get("uncertainty")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.10);
             let explicit_surprise = args.get("surprise").and_then(|v| v.as_f64());
             let apply = args.get("apply").and_then(|v| v.as_bool()).unwrap_or(false);
             let mut pushes = HashMap::new();
@@ -292,7 +506,7 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                 imagined: None,
                 surprise_source: None,
             };
-            let mut m = signatures::resolve(raw, &sigs);
+            let mut m = signatures::resolve(raw, &cache.sigs);
             std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
             if apply {
                 let _lock = ledger::DaemonLock::acquire(data_dir).map_err(|e| {
@@ -307,38 +521,40 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                     m.surprise_source = Some("expect_v2".into());
                 }
                 m.validate()?;
-                let mut state = ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&params));
-                let _ = state.catch_up_offline(&params, ts);
+                let mut state = ledger::load_snapshot(data_dir)
+                    .unwrap_or_else(|| HeartState::new(&cache.params));
+                let _ = state.catch_up_offline(&cache.params, ts);
                 let mut seen = ledger::load_seen_dedup_keys(data_dir);
                 let mut b_store = BruiseStore::load(data_dir);
                 let mut a_store = AffinityStore::load(data_dir);
                 ledger::commit_moment_batch_full(
                     data_dir,
                     &mut state,
-                    &params,
-                    &profs,
+                    &cache.params,
+                    &cache.profs,
                     &mut seen,
                     std::slice::from_ref(&m),
                     Some(&mut expect),
-                    Some(&b_cfg),
+                    Some(&cache.bruises_cfg),
                     Some(&mut b_store),
                     Some(&mut a_store),
-                    Some(&couplings),
+                    Some(&cache.couplings),
                 )
                 .map_err(|e| e.to_string())?;
                 state.last_tick_ts = Some(ts);
                 ledger::save_snapshot(data_dir, &state).map_err(|e| e.to_string())?;
-                let (feelings, conf, _) = profiles::recognise_with_baseline(
-                    &profs,
+                let (top3, _) = cache.compiled_profs.recognise_top3_with_baseline(
                     &state.now(),
-                    &params.baseline,
+                    &cache.params.baseline,
                     state.last_source.as_deref(),
                     Some(state.current_dilation()),
                 );
-                let cur_feel = feelings
-                    .first()
-                    .map(|r| r.name.clone())
-                    .unwrap_or_else(|| "unmapped".into());
+                let conf = top3.confidence;
+                let cur_feel = if top3.count > 0 {
+                    top3.names[0].to_string()
+                } else {
+                    "unmapped".into()
+                };
                 let mut ch_store = ChapterStore::load(data_dir);
                 if ch_store.current().is_some() {
                     let _ = ch_store.record_moment(
@@ -387,23 +603,31 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                     .ok_or_else(|| "horizon_s must be a finite number".to_string())?,
             };
             let horizon_s = simulate::validate_horizon_s(horizon_s)?;
-            let use_couplings = args.get("use_couplings").and_then(|v| v.as_bool()).unwrap_or(true);
+            let use_couplings = args
+                .get("use_couplings")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
             let steps = simulate::parse_seq_spec(seq_s)?;
             simulate::validate_steps(&steps)?;
-            let state = ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&params));
+            let state =
+                ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&cache.params));
             let expect = ExpectModel::load_or_default(data_dir);
             let b_store = BruiseStore::load(data_dir);
             let a_store = AffinityStore::load(data_dir);
             let rep = simulate::run_simulation(
                 &state,
-                &params,
-                &profs,
-                &sigs,
+                &cache.params,
+                &cache.profs,
+                &cache.sigs,
                 &expect,
-                &b_cfg,
+                &cache.bruises_cfg,
                 &b_store,
                 &a_store,
-                if use_couplings { Some(&couplings) } else { None },
+                if use_couplings {
+                    Some(&cache.couplings)
+                } else {
+                    None
+                },
                 &steps,
                 horizon_s,
                 unix_now_s(),
@@ -411,17 +635,24 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
             serde_json::to_value(rep).map_err(|e| e.to_string())
         }
         "heart_chapters" => {
-            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("list");
+            let action = args
+                .get("action")
+                .and_then(|v| v.as_str())
+                .unwrap_or("list");
             let mut store = ChapterStore::load(data_dir);
-            let state = ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&params));
-            let (feelings, _, _) = profiles::recognise_with_baseline(
-                &profs,
+            let state =
+                ledger::load_snapshot(data_dir).unwrap_or_else(|| HeartState::new(&cache.params));
+            let (top3, _) = cache.compiled_profs.recognise_top3_with_baseline(
                 &state.now(),
-                &params.baseline,
+                &cache.params.baseline,
                 state.last_source.as_deref(),
                 Some(state.current_dilation()),
             );
-            let cur_feel = feelings.first().map(|r| r.name.as_str()).unwrap_or("unmapped");
+            let cur_feel = if top3.count > 0 {
+                top3.names[0]
+            } else {
+                "unmapped"
+            };
             match action {
                 "list" => {
                     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
@@ -429,7 +660,10 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                 }
                 "current" => serde_json::to_value(store.current()).map_err(|e| e.to_string()),
                 "open" => {
-                    let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("untitled");
+                    let title = args
+                        .get("title")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("untitled");
                     let ch = store
                         .open_chapter(data_dir, title, &state, cur_feel, unix_now_s())
                         .map_err(|e| e.to_string())?;
@@ -443,7 +677,15 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
                     serde_json::to_value(closed).map_err(|e| e.to_string())
                 }
                 "auto" => {
-                    let gap_s = args.get("gap_s").and_then(|v| v.as_f64()).unwrap_or(1800.0);
+                    let gap_s = match args.get("gap_s") {
+                        None | Some(Value::Null) => 1800.0,
+                        Some(v) => v
+                            .as_f64()
+                            .ok_or_else(|| "gap_s must be a finite number > 0".to_string())?,
+                    };
+                    if !gap_s.is_finite() || gap_s <= 0.0 {
+                        return Err("gap_s must be a finite number > 0".to_string());
+                    }
                     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(60) as usize;
                     let chs = ChapterStore::auto_segment_from_transitions(data_dir, gap_s, limit)
                         .map_err(|e| e.to_string())?;
@@ -453,7 +695,10 @@ fn call_tool(name: &str, args: &Value, data_dir: &Path, config_dir: &Path) -> Re
             }
         }
         "heart_expect" => {
-            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("show");
+            let action = args
+                .get("action")
+                .and_then(|v| v.as_str())
+                .unwrap_or("show");
             let model = ExpectModel::load_or_default(data_dir);
             match action {
                 "predict" => {
@@ -514,8 +759,13 @@ fn rpc_error(id: Value, code: i64, message: impl Into<String>) -> Value {
     })
 }
 
-/// Handle a single parsed JSON-RPC 2.0 request. Returns `None` for valid notifications.
-pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Option<Value> {
+/// Handle a single parsed JSON-RPC 2.0 request using a reusable config cache.
+/// Returns `None` for valid notifications.
+pub fn handle_rpc_request_with_cache(
+    req: &Value,
+    data_dir: &Path,
+    cache: &mut McpConfigCache,
+) -> Option<Value> {
     let Some(obj) = req.as_object() else {
         return Some(rpc_error(
             Value::Null,
@@ -538,7 +788,11 @@ pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Op
         }
     }
 
-    let Some(method) = obj.get("method").and_then(|v| v.as_str()).filter(|m| !m.is_empty()) else {
+    let Some(method) = obj
+        .get("method")
+        .and_then(|v| v.as_str())
+        .filter(|m| !m.is_empty())
+    else {
         return Some(rpc_error(
             err_id,
             -32600,
@@ -569,8 +823,11 @@ pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Op
         "tools/list" => Ok(tools_manifest()),
         "tools/call" => {
             let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            match call_tool(name, &args, data_dir, config_dir) {
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            match call_tool(name, &args, data_dir, cache) {
                 Ok(payload) => Ok(json!({
                     "content": [{
                         "type": "text",
@@ -604,6 +861,12 @@ pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Op
     })
 }
 
+/// Handle a single parsed JSON-RPC 2.0 request. Returns `None` for valid notifications.
+pub fn handle_rpc_request(req: &Value, data_dir: &Path, config_dir: &Path) -> Option<Value> {
+    let mut cache = McpConfigCache::load(data_dir, config_dir);
+    handle_rpc_request_with_cache(req, data_dir, &mut cache)
+}
+
 fn write_rpc_response<W: Write>(out: &mut W, val: &Value) -> io::Result<()> {
     let mut s = serde_json::to_string(val).unwrap_or_else(|_| "{}".into());
     s.push('\n');
@@ -620,6 +883,7 @@ pub fn serve_reader_writer<R: BufRead, W: Write>(
     data_dir: &Path,
     config_dir: &Path,
 ) -> io::Result<()> {
+    let mut cache = McpConfigCache::load(data_dir, config_dir);
     let mut line_buf: Vec<u8> = Vec::new();
     let mut oversized = false;
 
@@ -634,7 +898,7 @@ pub fn serve_reader_writer<R: BufRead, W: Write>(
                 );
                 write_rpc_response(&mut writer, &err)?;
             } else if !line_buf.is_empty() {
-                dispatch_frame(&line_buf, &mut writer, data_dir, config_dir)?;
+                dispatch_frame(&line_buf, &mut writer, data_dir, &mut cache)?;
             }
             break;
         }
@@ -660,7 +924,7 @@ pub fn serve_reader_writer<R: BufRead, W: Write>(
                 oversized = false;
                 line_buf.clear();
             } else {
-                dispatch_frame(&line_buf, &mut writer, data_dir, config_dir)?;
+                dispatch_frame(&line_buf, &mut writer, data_dir, &mut cache)?;
                 line_buf.clear();
             }
         } else {
@@ -683,7 +947,7 @@ fn dispatch_frame<W: Write>(
     raw: &[u8],
     writer: &mut W,
     data_dir: &Path,
-    config_dir: &Path,
+    cache: &mut McpConfigCache,
 ) -> io::Result<()> {
     let resp = match std::str::from_utf8(raw) {
         Ok(text) => {
@@ -692,12 +956,8 @@ fn dispatch_frame<W: Write>(
                 return Ok(());
             }
             match serde_json::from_str::<Value>(trimmed) {
-                Ok(req) => handle_rpc_request(&req, data_dir, config_dir),
-                Err(e) => Some(rpc_error(
-                    Value::Null,
-                    -32700,
-                    format!("parse error: {e}"),
-                )),
+                Ok(req) => handle_rpc_request_with_cache(&req, data_dir, cache),
+                Err(e) => Some(rpc_error(Value::Null, -32700, format!("parse error: {e}"))),
             }
         }
         Err(e) => Some(rpc_error(
@@ -786,7 +1046,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(chap["result"]["isError"], false);
-        assert!(chap["result"]["content"][0]["text"].as_str().unwrap().contains("mcp-session"));
+        assert!(
+            chap["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("mcp-session")
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -815,11 +1080,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(blocked["result"]["isError"], true);
-        assert!(blocked["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("heart.lock"));
-        assert!(!dir.join("state.json").exists(), "state.json must stay untouched when locked");
+        assert!(
+            blocked["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("heart.lock")
+        );
+        assert!(
+            !dir.join("state.json").exists(),
+            "state.json must stay untouched when locked"
+        );
 
         // Release lock: direct apply succeeds cleanly and releases lock.
         drop(lock);
@@ -900,7 +1170,8 @@ mod tests {
             json!({"jsonrpc": "2.0", "id": 5}),
             json!({"jsonrpc": "1.0", "id": 6, "method": "ping"}),
         ] {
-            let resp = handle_rpc_request(&bad, &dir, cfg).expect("invalid request must get error response");
+            let resp = handle_rpc_request(&bad, &dir, cfg)
+                .expect("invalid request must get error response");
             assert_eq!(resp["error"]["code"], -32600, "expected -32600 for {bad}");
         }
 
@@ -937,6 +1208,74 @@ mod tests {
         assert_eq!(r0["error"]["code"], -32600);
         assert_eq!(r1["id"], 99);
         assert!(r1["result"].is_object());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_config_cache_reuses_hot_reloads_and_preserves_valid_config_on_corrupt_json() {
+        let dir = std::env::temp_dir().join(format!("erza_mcp_cache_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let src_cfg = Path::new(env!("CARGO_MANIFEST_DIR"));
+        for fname in [
+            "params.json",
+            "signatures.json",
+            "profiles.json",
+            "bruises_config.json",
+            "couplings.json",
+        ] {
+            if src_cfg.join(fname).exists() {
+                std::fs::copy(src_cfg.join(fname), dir.join(fname)).unwrap();
+            }
+        }
+
+        let mut cache = McpConfigCache::load(&dir, &dir);
+        // Second check without file mutation must perform zero reloads.
+        assert_eq!(cache.reload_if_changed(), 0);
+        let orig_sig_count = cache.sigs.len();
+
+        // Update signatures.json with a new valid entry -> triggers hot reload.
+        let mut updated_sigs = cache.sigs.clone();
+        updated_sigs.insert(
+            "test_cache_reload_sig".into(),
+            signatures::Signature {
+                source: "self".into(),
+                why: "cache reload test".into(),
+                pushes: [("warmth".into(), 0.4)].into_iter().collect(),
+                uncertainty: 0.1,
+                colour: None,
+                texture: None,
+            },
+        );
+        let bytes = serde_json::to_vec_pretty(&updated_sigs).unwrap();
+        crate::outbox::atomic_write_bytes(&dir.join("signatures.json"), &bytes).unwrap();
+        assert_eq!(cache.reload_if_changed(), 1);
+        assert_eq!(cache.sigs.len(), orig_sig_count + 1);
+        assert!(cache.sigs.contains_key("test_cache_reload_sig"));
+
+        // Write invalid JSON to signatures.json -> must keep previous valid config.
+        crate::outbox::atomic_write_bytes(&dir.join("signatures.json"), b"{broken json").unwrap();
+        assert_eq!(cache.reload_if_changed(), 0);
+        assert!(cache.sigs.contains_key("test_cache_reload_sig"));
+
+        // heart_chapters auto rejects invalid gap_s <= 0.0 cleanly.
+        let bad_gap = handle_rpc_request_with_cache(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 77,
+                "method": "tools/call",
+                "params": {
+                    "name": "heart_chapters",
+                    "arguments": { "action": "auto", "gap_s": -5.0 }
+                }
+            }),
+            &dir,
+            &mut cache,
+        )
+        .unwrap();
+        assert_eq!(bad_gap["result"]["isError"], true);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

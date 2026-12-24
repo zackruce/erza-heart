@@ -86,9 +86,7 @@ fn run_analyze(
         decoded.raw_duration_s, decoded.duration_s, decoded.trimmed_tail_s
     );
 
-    let sigs = sig_dir
-        .map(signatures::load_signatures)
-        .unwrap_or_default();
+    let sigs = sig_dir.map(signatures::load_signatures).unwrap_or_default();
 
     let mut mode_label = "pure-dsp".to_string();
     let mut hybrid_stems: Option<onnx::Stems4> = None;
@@ -112,10 +110,17 @@ fn run_analyze(
                             parts.push(desc);
                             hybrid_stems = Some(stems);
                         }
-                        Err(e) => eprintln!("ears-onnx: fast hybrid failed ({e}); falling back to pure-DSP"),
+                        Err(e) => eprintln!(
+                            "ears-onnx: fast hybrid failed ({e}); falling back to pure-DSP"
+                        ),
                     }
                 } else if models.htdemucs_ft_dir.is_some() || models.bs_roformer_4stem.is_some() {
-                    match onnx::run_head_to_head_separation(&ctx, models, &decoded.stereo, decoded.sample_rate) {
+                    match onnx::run_head_to_head_separation(
+                        &ctx,
+                        models,
+                        &decoded.stereo,
+                        decoded.sample_rate,
+                    ) {
                         Ok((stems, report)) => {
                             let winners_str: Vec<String> = report
                                 .winners
@@ -127,7 +132,9 @@ fn run_analyze(
                             hybrid_stems = Some(stems);
                             h2h_report = Some(report);
                         }
-                        Err(e) => eprintln!("ears-onnx: separation failed ({e}); falling back to pure-DSP"),
+                        Err(e) => eprintln!(
+                            "ears-onnx: separation failed ({e}); falling back to pure-DSP"
+                        ),
                     }
                 }
 
@@ -136,11 +143,15 @@ fn run_analyze(
                     let harmonic_mono: Vec<f32> = if let Some(ref st) = hybrid_stems {
                         let o = onnx::Stems4::mono(&st.other);
                         let b = onnx::Stems4::mono(&st.bass);
-                        o.iter().zip(b.iter()).map(|(&x, &y)| 0.65 * x + 0.35 * y).collect()
+                        o.iter()
+                            .zip(b.iter())
+                            .map(|(&x, &y)| 0.65 * x + 0.35 * y)
+                            .collect()
                     } else {
                         decoded.mono.clone()
                     };
-                    match onnx::run_basic_pitch(&ctx, bp_path, &harmonic_mono, decoded.sample_rate) {
+                    match onnx::run_basic_pitch(&ctx, bp_path, &harmonic_mono, decoded.sample_rate)
+                    {
                         Ok((notes, _secs)) => {
                             parts.push(format!("basic_pitch_harm({}_notes)", notes.len()));
                             bp_notes = Some(notes);
@@ -150,7 +161,12 @@ fn run_analyze(
 
                     if let Some(ref st) = hybrid_stems {
                         let vocals_mono = onnx::Stems4::mono(&st.vocals);
-                        match onnx::run_basic_pitch(&ctx, bp_path, &vocals_mono, decoded.sample_rate) {
+                        match onnx::run_basic_pitch(
+                            &ctx,
+                            bp_path,
+                            &vocals_mono,
+                            decoded.sample_rate,
+                        ) {
                             Ok((vnotes, _secs)) => {
                                 parts.push(format!("basic_pitch_voc({}_notes)", vnotes.len()));
                                 vocal_notes = Some(vnotes);
@@ -180,7 +196,9 @@ fn run_analyze(
                                 ));
                                 allin1_out = Some(a1);
                             }
-                            Err(e) => eprintln!("ears-onnx: allin1 failed ({e}); using DSP segmentation"),
+                            Err(e) => {
+                                eprintln!("ears-onnx: allin1 failed ({e}); using DSP segmentation")
+                            }
                         }
                     }
                 }
@@ -279,8 +297,8 @@ fn run_analyze(
         spans_jsonl.push('\n');
     }
 
-    let candidates_json = serde_json::to_string_pretty(&analysis.candidates)
-        .map_err(|e| e.to_string())?;
+    let candidates_json =
+        serde_json::to_string_pretty(&analysis.candidates).map_err(|e| e.to_string())?;
 
     let wall_s = total_sw.elapsed().as_secs_f64();
     let key_tag = song_ctx
@@ -457,8 +475,10 @@ fn parse_ears_args(args: &[String]) -> Result<Option<EarsCommand>, String> {
                 other => return Err(format!("unknown listen argument: {other}")),
             }
         }
-        let batch_dir =
-            batch_dir.ok_or_else(|| "usage: erza-ears listen <batch_dir> [--target-inbox <dir>] [--speed N] [--dry-run]".to_string())?;
+        let batch_dir = batch_dir.ok_or_else(|| {
+            "usage: erza-ears listen <batch_dir> [--target-inbox <dir>] [--speed N] [--dry-run]"
+                .to_string()
+        })?;
         return Ok(Some(EarsCommand::Listen(ListenCli {
             batch_dir,
             target_inbox,
@@ -494,17 +514,23 @@ fn parse_ears_args(args: &[String]) -> Result<Option<EarsCommand>, String> {
                 i += 1;
             }
             "--outbox" => {
-                let val = args.get(i + 1).ok_or_else(|| "--outbox requires a path".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--outbox requires a path".to_string())?;
                 cli.outbox_dir = PathBuf::from(val);
                 i += 2;
             }
             "--label" => {
-                let val = args.get(i + 1).ok_or_else(|| "--label requires a value".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--label requires a value".to_string())?;
                 cli.label = Some(val.clone());
                 i += 2;
             }
             "--context" => {
-                let val = args.get(i + 1).ok_or_else(|| "--context requires a note".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--context requires a note".to_string())?;
                 cli.context_note = Some(val.clone());
                 i += 2;
             }
@@ -523,7 +549,9 @@ fn parse_ears_args(args: &[String]) -> Result<Option<EarsCommand>, String> {
                 i += 2;
             }
             "--htdemucs" => {
-                let val = args.get(i + 1).ok_or_else(|| "--htdemucs requires a path".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--htdemucs requires a path".to_string())?;
                 cli.models.htdemucs_single = Some(PathBuf::from(val));
                 i += 2;
             }
@@ -535,17 +563,23 @@ fn parse_ears_args(args: &[String]) -> Result<Option<EarsCommand>, String> {
                 i += 2;
             }
             "--allin1" => {
-                let val = args.get(i + 1).ok_or_else(|| "--allin1 requires a path".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--allin1 requires a path".to_string())?;
                 cli.models.allin1 = Some(PathBuf::from(val));
                 i += 2;
             }
             "--ort-lib" => {
-                let val = args.get(i + 1).ok_or_else(|| "--ort-lib requires a path".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--ort-lib requires a path".to_string())?;
                 cli.models.ort_lib = Some(PathBuf::from(val));
                 i += 2;
             }
             "--cuda-dir" => {
-                let val = args.get(i + 1).ok_or_else(|| "--cuda-dir requires a path".to_string())?;
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| "--cuda-dir requires a path".to_string())?;
                 cli.models.cuda_dir = Some(PathBuf::from(val));
                 i += 2;
             }
@@ -561,7 +595,10 @@ fn parse_ears_args(args: &[String]) -> Result<Option<EarsCommand>, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version")) {
+    if args
+        .get(1)
+        .is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version"))
+    {
         println!("erza-ears v{}", env!("CARGO_PKG_VERSION"));
         return;
     }
@@ -659,7 +696,12 @@ mod tests {
             .unwrap()
             .filter_map(|e| e.ok())
             .map(|e| e.path())
-            .find(|p| p.file_name().and_then(|s| s.to_str()).unwrap_or("").starts_with("manifest-"))
+            .find(|p| {
+                p.file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("")
+                    .starts_with("manifest-")
+            })
             .expect("outbox manifest must be written");
 
         let manifest: outbox::OutboxManifest =
@@ -667,11 +709,17 @@ mod tests {
         assert_eq!(manifest.producer, "erza-ears");
         assert_eq!(manifest.files.len(), 5);
         assert!(
-            manifest.files.iter().any(|f| f.filename.ends_with("song_context.json")),
+            manifest
+                .files
+                .iter()
+                .any(|f| f.filename.ends_with("song_context.json")),
             "pure-DSP mode must emit song_context.json"
         );
         assert!(
-            manifest.files.iter().any(|f| f.filename.ends_with("song_sheet.md")),
+            manifest
+                .files
+                .iter()
+                .any(|f| f.filename.ends_with("song_sheet.md")),
             "pure-DSP mode must emit song_sheet.md"
         );
 
@@ -692,12 +740,18 @@ mod tests {
             if m.stimulus == "silence_held" {
                 saw_silence = true;
             }
-            if m.stimulus == "chord_change" || m.stimulus == "dynamic_swell" || m.stimulus == "minor_second" {
+            if m.stimulus == "chord_change"
+                || m.stimulus == "dynamic_swell"
+                || m.stimulus == "minor_second"
+            {
                 saw_chord_or_swell = true;
             }
             count += 1;
         }
-        assert!(count >= 3, "expected >= 3 DSP moments from test tone, got {count}");
+        assert!(
+            count >= 3,
+            "expected >= 3 DSP moments from test tone, got {count}"
+        );
         assert!(saw_silence, "expected silence_held from 1.3s dropout");
         assert!(saw_chord_or_swell, "expected harmonic/dynamic transition");
 
@@ -729,14 +783,20 @@ mod tests {
         for i in 2048..(n - 2048) {
             max_err = max_err.max((sig[i] - rec[i]).abs());
         }
-        assert!(max_err < 1e-4, "STFT/iSTFT round-trip error too high: {max_err}");
+        assert!(
+            max_err < 1e-4,
+            "STFT/iSTFT round-trip error too high: {max_err}"
+        );
 
         let sr = 44_100usize;
         let mut audio = vec![0.2f32; sr * 5];
         audio.extend(vec![0.0f32; sr * 10]);
         let trimmed = decode::find_trimmed_end(&audio, &audio, sr);
         let trimmed_s = trimmed as f64 / sr as f64;
-        assert!((trimmed_s - 6.5).abs() < 0.1, "expected ~6.5s trimmed length, got {trimmed_s}");
+        assert!(
+            (trimmed_s - 6.5).abs() < 0.1,
+            "expected ~6.5s trimmed length, got {trimmed_s}"
+        );
     }
 
     #[test]
@@ -744,10 +804,16 @@ mod tests {
         let bad_args = vec!["erza-ears".into(), "song.wav".into(), "--outbox".into()];
         assert!(parse_ears_args(&bad_args).is_err());
 
-        let bad_listen = vec!["erza-ears".into(), "listen".into(), "--speed".into(), "nope".into()];
+        let bad_listen = vec![
+            "erza-ears".into(),
+            "listen".into(),
+            "--speed".into(),
+            "nope".into(),
+        ];
         assert!(parse_ears_args(&bad_listen).is_err());
 
-        let dummy = std::env::temp_dir().join(format!("erza_dummy_onnx_{}.onnx", std::process::id()));
+        let dummy =
+            std::env::temp_dir().join(format!("erza_dummy_onnx_{}.onnx", std::process::id()));
         fs::write(&dummy, b"not-a-real-onnx").unwrap();
         let hint = onnx::probe_onnx_models(
             Some(&dummy),

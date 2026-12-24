@@ -266,7 +266,8 @@ impl Params {
     pub fn effective_baseline(&self, unix_ts: Option<f64>) -> Dials {
         if self.day_cycle_enabled {
             if let Some(ts) = unix_ts.filter(|t| t.is_finite() && *t > 0.0) {
-                let (b, _) = modulated_baseline_for_ist_hour(&self.baseline, ist_hour_from_unix(ts));
+                let (b, _) =
+                    modulated_baseline_for_ist_hour(&self.baseline, ist_hour_from_unix(ts));
                 return b;
             }
         }
@@ -588,8 +589,16 @@ impl HeartState {
             };
 
             let min = Dials::min_by_idx(i);
-            p_arr[i] = if p_next.is_finite() { p_next.clamp(min, 1.0) } else { p0 };
-            t_arr[i] = if t_next.is_finite() { t_next.clamp(min, 1.0) } else { t0 };
+            p_arr[i] = if p_next.is_finite() {
+                p_next.clamp(min, 1.0)
+            } else {
+                p0
+            };
+            t_arr[i] = if t_next.is_finite() {
+                t_next.clamp(min, 1.0)
+            } else {
+                t0
+            };
         }
 
         self.phasic = Dials::from_array(p_arr);
@@ -746,4 +755,3 @@ mod tests {
         assert!(s.aging_acceleration() > 1.4 && s.aging_acceleration() < 1.6);
     }
 }
-

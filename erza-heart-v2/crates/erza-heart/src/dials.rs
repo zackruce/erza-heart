@@ -7,9 +7,25 @@ use serde::{Deserialize, Serialize};
 pub const NUM_DIALS: usize = 19;
 
 pub const NAMES: [&str; NUM_DIALS] = [
-    "valence", "arousal", "tension", "release", "euphoria", "bliss", "ache",
-    "pull", "heat", "warmth", "intimacy", "drive", "nostalgia", "wonder",
-    "disgust", "cold", "frustration", "calm", "fear",
+    "valence",
+    "arousal",
+    "tension",
+    "release",
+    "euphoria",
+    "bliss",
+    "ache",
+    "pull",
+    "heat",
+    "warmth",
+    "intimacy",
+    "drive",
+    "nostalgia",
+    "wonder",
+    "disgust",
+    "cold",
+    "frustration",
+    "calm",
+    "fear",
 ];
 
 #[inline]
@@ -242,7 +258,10 @@ impl Dials {
         for (idx, &v) in a.iter().enumerate() {
             let min = Self::min_by_idx(idx);
             if !v.is_finite() || v < min || v > 1.0 {
-                return Err(format!("dial '{}' out of bounds or non-finite: {v}", NAMES[idx]));
+                return Err(format!(
+                    "dial '{}' out of bounds or non-finite: {v}",
+                    NAMES[idx]
+                ));
             }
         }
         Ok(())
@@ -275,4 +294,3 @@ impl Dials {
         ]
     }
 }
-

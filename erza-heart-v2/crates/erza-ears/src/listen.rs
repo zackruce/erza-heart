@@ -65,8 +65,8 @@ pub fn run_listen_along(
         if l.is_empty() {
             continue;
         }
-        let pm = Moment::parse_json(l)
-            .map_err(|e| format!("moments.jsonl line {}: {e}", idx + 1))?;
+        let pm =
+            Moment::parse_json(l).map_err(|e| format!("moments.jsonl line {}: {e}", idx + 1))?;
         pm.moment.validate()?;
         moments.push((pm.moment, pm.has_explicit_surprise));
     }
@@ -76,7 +76,11 @@ pub fn run_listen_along(
 
     let mut events: Vec<(f64, u8, LiveEvent)> = Vec::new();
     for (m, has_explicit_surprise) in &moments {
-        events.push((m.ts, 2, LiveEvent::Moment(m.clone(), *has_explicit_surprise)));
+        events.push((
+            m.ts,
+            2,
+            LiveEvent::Moment(m.clone(), *has_explicit_surprise),
+        ));
     }
 
     // Optional synced lyrics
@@ -207,6 +211,9 @@ pub fn run_listen_along(
             .map_err(|e| format!("write span end: {e}"))?;
     }
 
-    println!("— listen-along complete ({seq} moments paced over {:.1}s) —", started.elapsed().as_secs_f64());
+    println!(
+        "— listen-along complete ({seq} moments paced over {:.1}s) —",
+        started.elapsed().as_secs_f64()
+    );
     Ok(())
 }

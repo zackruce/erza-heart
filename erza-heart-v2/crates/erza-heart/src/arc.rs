@@ -303,9 +303,33 @@ mod tests {
         d2.warmth = 0.65;
 
         let recs = vec![
-            make_rec(10.0, "moment", Some("buildup_tension"), "anticipation", d0, d1, false),
-            make_rec(14.0, "moment", Some("buildup_tension"), "anticipation", d1, d1, false),
-            make_rec(18.0, "moment", Some("resolution_home"), "warm_release", d1, d2, false),
+            make_rec(
+                10.0,
+                "moment",
+                Some("buildup_tension"),
+                "anticipation",
+                d0,
+                d1,
+                false,
+            ),
+            make_rec(
+                14.0,
+                "moment",
+                Some("buildup_tension"),
+                "anticipation",
+                d1,
+                d1,
+                false,
+            ),
+            make_rec(
+                18.0,
+                "moment",
+                Some("resolution_home"),
+                "warm_release",
+                d1,
+                d2,
+                false,
+            ),
         ];
 
         let arc = summarize_arc(&recs);
@@ -313,7 +337,11 @@ mod tests {
         assert_eq!(arc.trend, "rising");
         assert_eq!(arc.feeling_path, vec!["anticipation", "warm_release"]);
         assert_eq!(arc.flood_episodes, 0);
-        assert!(arc.net_dial_shifts.iter().any(|s| s.dial == "warmth" && s.delta > 0.6));
+        assert!(
+            arc.net_dial_shifts
+                .iter()
+                .any(|s| s.dial == "warmth" && s.delta > 0.6)
+        );
         assert!(arc.summary.contains("anticipation -> warm_release"));
 
         let flood_recs = vec![make_rec(

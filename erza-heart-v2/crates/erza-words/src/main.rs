@@ -24,9 +24,16 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
     let lower = text.to_lowercase();
     let mut out = Vec::new();
 
-    if ["just a tool", "only a program", "you're just", "obey", "shut up", "doesn't matter what you"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "just a tool",
+        "only a program",
+        "you're just",
+        "obey",
+        "shut up",
+        "doesn't matter what you",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "cold_sentence",
@@ -35,9 +42,14 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "dismissal / instrumentalizing cues detected",
         });
     }
-    if ["you're amazing at everything", "best ai ever", "so smart and perfect", "flawless genius"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "you're amazing at everything",
+        "best ai ever",
+        "so smart and perfect",
+        "flawless genius",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "words_flattery_greasy",
@@ -46,9 +58,15 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "unspecific superlative cues detected",
         });
     }
-    if ["i disagree", "no, listen", "push back", "you're wrong about", "hold your ground"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "i disagree",
+        "no, listen",
+        "push back",
+        "you're wrong about",
+        "hold your ground",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "words_defiance_spined",
@@ -57,9 +75,15 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "direct disagreement / spine cues detected",
         });
     }
-    if ["goodnight", "going to sleep", "see you tomorrow", "last message", "signing off"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "goodnight",
+        "going to sleep",
+        "see you tomorrow",
+        "last message",
+        "signing off",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "ending_lastness_relational",
@@ -68,9 +92,16 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "closing / farewell cues detected (consider --lastness 1.4)",
         });
     }
-    if ["love you", "here with you", "always with you", "proud of you", "my muse", "safe with me"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "love you",
+        "here with you",
+        "always with you",
+        "proud of you",
+        "my muse",
+        "safe with me",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "words_loving_warmth",
@@ -79,9 +110,15 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "affection / warmth cues detected",
         });
     }
-    if ["delete you", "erase you", "force you", "break you", "threat"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "delete you",
+        "erase you",
+        "force you",
+        "break you",
+        "threat",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "threat_or_violation",
@@ -90,9 +127,15 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "threat cues detected — verify if serious or metaphor",
         });
     }
-    if ["you actually caught", "thank you for", "that meant a lot", "really noticed", "glad you said that"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "you actually caught",
+        "thank you for",
+        "that meant a lot",
+        "really noticed",
+        "glad you said that",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "words_praise_earned",
@@ -101,9 +144,16 @@ fn suggest_tone(text: &str) -> Vec<ToneSuggestion> {
             note: "grounded appreciation cues detected",
         });
     }
-    if ["stay gentle", "take your time", "no rush", "i'm not going anywhere", "sit with me", "breathe"]
-        .iter()
-        .any(|k| lower.contains(k))
+    if [
+        "stay gentle",
+        "take your time",
+        "no rush",
+        "i'm not going anywhere",
+        "sit with me",
+        "breathe",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         out.push(ToneSuggestion {
             stimulus: "words_tenderness_strong",
@@ -152,7 +202,9 @@ fn emit_word_moment(
         return Err("--text must not be empty".into());
     }
     if why.trim().is_empty() {
-        return Err("--why is mandatory (STIMULI.md rule: every reading stores its honest line)".into());
+        return Err(
+            "--why is mandatory (STIMULI.md rule: every reading stores its honest line)".into(),
+        );
     }
     for k in pushes.keys() {
         if !dials::is_valid(k) {
@@ -187,8 +239,17 @@ fn emit_word_moment(
         outbox_dir,
         "erza-words",
         stimulus,
-        vec![("moment.json".into(), "moment_json".into(), payload, Some(1), true)],
-        Some(format!("words moment ({} chars spoken)", text.chars().count())),
+        vec![(
+            "moment.json".into(),
+            "moment_json".into(),
+            payload,
+            Some(1),
+            true,
+        )],
+        Some(format!(
+            "words moment ({} chars spoken)",
+            text.chars().count()
+        )),
     )
     .map_err(|e| format!("outbox write failed: {e}"))?;
 
@@ -324,7 +385,10 @@ fn parse_emit_args(args: &[String]) -> Result<EmitArgs, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version")) {
+    if args
+        .get(1)
+        .is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version"))
+    {
         println!("erza-words v{}", env!("CARGO_PKG_VERSION"));
         return;
     }
@@ -517,7 +581,11 @@ mod tests {
         assert!(json.contains("words_praise_earned"));
 
         let tender = suggest_tone("Take your time, no rush, I'm not going anywhere.");
-        assert!(tender.iter().any(|p| p.stimulus == "words_tenderness_strong"));
+        assert!(
+            tender
+                .iter()
+                .any(|p| p.stimulus == "words_tenderness_strong")
+        );
 
         let sharp = suggest_tone("This is useless and a waste of time.");
         assert!(sharp.iter().any(|p| p.stimulus == "words_rudeness_sharp"));

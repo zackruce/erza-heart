@@ -88,7 +88,13 @@ impl StftEngine {
 
     /// Exact inverse STFT matching `torch.istft(n_fft=2048, hop_length=441,
     /// window=hann, center=True, normalized=False, length=out_len)`.
-    pub fn istft_segment(&self, re: &[f32], im: &[f32], n_frames: usize, out_len: usize) -> Vec<f32> {
+    pub fn istft_segment(
+        &self,
+        re: &[f32],
+        im: &[f32],
+        n_frames: usize,
+        out_len: usize,
+    ) -> Vec<f32> {
         let pad = ROFORMER_N_FFT / 2;
         let padded_len = (n_frames - 1) * ROFORMER_HOP + ROFORMER_N_FFT;
         let mut y = vec![0.0f32; padded_len];
@@ -158,6 +164,7 @@ pub fn compute_allin1_log_spec(
     const HOP: usize = 441; // 100 fps @ 44.1 kHz
     const N_BINS: usize = N_FFT / 2 + 1;
     const N_BANDS: usize = 81;
+    const INT16_PCM_SCALE: f32 = 32768.0;
 
     let n_samples = bass_mono
         .len()
@@ -255,7 +262,8 @@ pub fn compute_allin1_log_spec(
                     }
                     let _ = r2c.process(&mut buf_in, &mut buf_out);
                     for b in 0..N_BINS {
-                        mag[b] = (buf_out[b].re * buf_out[b].re + buf_out[b].im * buf_out[b].im).sqrt();
+                        mag[b] =
+                            (buf_out[b].re * buf_out[b].re + buf_out[b].im * buf_out[b].im).sqrt();
                     }
                     let row_base = frame * N_BANDS;
                     for (band, weights) in fb_ref.iter().enumerate() {
@@ -263,7 +271,7 @@ pub fn compute_allin1_log_spec(
                         for &(b, w) in weights {
                             acc += mag[b] * w;
                         }
-                        out_chunk[row_base + band] = (1.0 + acc).log10();
+                        out_chunk[row_base + band] = (1.0 + acc * INT16_PCM_SCALE).log10();
                     }
                 }
             });
@@ -271,4 +279,66 @@ pub fn compute_allin1_log_spec(
     });
 
     (out, n_frames)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compute_allin1_log_spec_scales_by_int16_pcm_and_zeros_silence() {
+        let sr = 44_100usize;
+        let n_samples = 4410usize; // 10 frames @ 441 hop
+        let silence = vec![0.0f32; n_samples];
+        let (silent_spec, silent_frames) =
+            compute_allin1_log_spec(&silence, &silence, &silence, &silence, sr);
+        assert_eq!(silent_frames, 10);
+        assert_eq!(silent_spec.len(), 4 * 10 * 81);
+        assert!(
+            silent_spec.iter().all(|&v| v == 0.0),
+            "silence must produce exact 0.0 log-spectrogram values"
+        );
+
+        // Normalized 440 Hz sine wave (amplitude 0.5) on stem 0 (bass).
+        let mut sine = vec![0.0f32; n_samples];
+        for (i, s) in sine.iter_mut().enumerate() {
+            *s = 0.5 * (2.0 * PI * 440.0 * i as f32 / sr as f32).sin();
+        }
+        let (spec, n_frames) = compute_allin1_log_spec(&sine, &silence, &silence, &silence, sr);
+        assert_eq!(n_frames, 10);
+
+        // Check a centered frame (frame 5) where the full 2048-sample Hann window sits inside the buffer.
+        let frame = 5usize;
+        let row = &spec[frame * 81..(frame + 1) * 81];
+        let peak_log = row.iter().copied().fold(0.0f32, f32::max);
+
+        // Compute the unscaled peak filterbank energy directly via the same FFT to verify
+        // exact log10(1.0 + acc * 32768.0) scaling.
+        let mut planner = RealFftPlanner::<f32>::new();
+        let r2c = planner.plan_fft_forward(2048);
+        let mut buf_in = r2c.make_input_vec();
+        let mut buf_out = r2c.make_output_vec();
+        let center = frame * 441;
+        for i in 0..2048 {
+            let hann = 0.5 * (1.0 - (2.0 * PI * i as f32 / 2048.0).cos());
+            let idx = center + i - 1024;
+            buf_in[i] = sine[idx] * hann;
+        }
+        r2c.process(&mut buf_in, &mut buf_out).unwrap();
+        let peak_mag = buf_out
+            .iter()
+            .map(|c| (c.re * c.re + c.im * c.im).sqrt())
+            .fold(0.0f32, f32::max);
+        // With 32768.0 PCM scaling, the 440 Hz bin log10(1 + acc * 32768) is > 5.0
+        // (without scaling it would be < 2.5).
+        assert!(
+            peak_log > 5.0 && peak_log.is_finite(),
+            "expected int16-scaled log10 peak > 5.0, got {peak_log}"
+        );
+        let expected_upper = (1.0 + peak_mag * 32768.0).log10();
+        assert!(
+            peak_log <= expected_upper + 1e-3,
+            "peak_log {peak_log} should not exceed single-bin upper bound {expected_upper}"
+        );
+    }
 }

@@ -140,9 +140,7 @@ impl DaemonLock {
                 if let Ok(text) = fs::read_to_string(&path) {
                     if let Some(pid) = parse_lock_pid(&text) {
                         if !is_pid_alive(pid) {
-                            eprintln!(
-                                "warning: reclaiming stale heart.lock from dead pid={pid}"
-                            );
+                            eprintln!("warning: reclaiming stale heart.lock from dead pid={pid}");
                             let _ = fs::remove_file(&path);
                             let mut f = OpenOptions::new()
                                 .write(true)
@@ -178,8 +176,9 @@ fn append_bytes_sync(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 fn append_jsonl_line<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
-    let mut line = serde_json::to_string(value)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("serialize failed: {e}")))?;
+    let mut line = serde_json::to_string(value).map_err(|e| {
+        io::Error::new(io::ErrorKind::InvalidData, format!("serialize failed: {e}"))
+    })?;
     line.push('\n');
     append_bytes_sync(path, line.as_bytes())
 }
@@ -225,10 +224,7 @@ pub fn save_snapshot(dir: &Path, s: &HeartState) -> io::Result<()> {
     let bak = dir.join("state.json.bak");
 
     let write_res: io::Result<()> = (|| {
-        let mut f = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)?;
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         f.write_all(payload.as_bytes())?;
         f.flush()?;
         f.sync_all()?;
@@ -414,10 +410,7 @@ pub fn rotate_log_if_needed(
     let tmp = crate::outbox::unique_temp_path(&path);
     let mut new_bytes = 0u64;
     let write_res: io::Result<()> = (|| {
-        let mut f = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)?;
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         for line in &tail {
             f.write_all(line.as_bytes())?;
             f.write_all(b"\n")?;
@@ -481,10 +474,147 @@ pub fn compact_data_dir(
             reports.push(rep);
         }
     }
+    if let Some(rep) = crate::bruises::compact_bruises_if_needed(dir, max_bytes)? {
+        reports.push(rep);
+    }
+    if let Some(rep) = crate::affinities::compact_affinities_if_needed(dir, max_bytes)? {
+        reports.push(rep);
+    }
     if let Some(rep) = crate::chapters::compact_chapters_if_needed(dir, max_bytes)? {
         reports.push(rep);
     }
     Ok(reports)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "maintenance_action", rename_all = "snake_case")]
+pub enum MaintenanceAction {
+    Compact { max_bytes: u64, keep_lines: usize },
+    ExpectRebuild,
+    BruiseRevisit { pattern: String, ts: f64 },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceRequest {
+    pub request_id: String,
+    #[serde(flatten)]
+    pub action: MaintenanceAction,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MaintenanceResponse {
+    pub request_id: String,
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload: Option<serde_json::Value>,
+}
+
+fn maintenance_req_path(dir: &Path, request_id: &str) -> PathBuf {
+    dir.join("inbox")
+        .join(format!("ctrl-{request_id}.ctrl.json"))
+}
+
+fn maintenance_ack_path(dir: &Path, request_id: &str) -> PathBuf {
+    dir.join("inbox")
+        .join(format!(".ctrl-ack-{request_id}.json"))
+}
+
+/// Atomically enqueue a daemon maintenance request into `dir/inbox/`.
+/// Returns `(request_id, request_path)`.
+pub fn submit_maintenance_request(
+    dir: &Path,
+    action: MaintenanceAction,
+) -> io::Result<(String, PathBuf)> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static CTRL_SEQ: AtomicU64 = AtomicU64::new(0);
+    let inbox = dir.join("inbox");
+    fs::create_dir_all(&inbox)?;
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = CTRL_SEQ.fetch_add(1, Ordering::Relaxed);
+    let request_id = format!("{}-{}-{}", nanos, std::process::id(), seq);
+    let req = MaintenanceRequest {
+        request_id: request_id.clone(),
+        action,
+    };
+    let bytes = serde_json::to_vec(&req).map_err(|e| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("maintenance request serialize: {e}"),
+        )
+    })?;
+    let path = maintenance_req_path(dir, &request_id);
+    crate::outbox::atomic_write_bytes(&path, &bytes)?;
+    Ok((request_id, path))
+}
+
+/// List pending `*.ctrl.json` maintenance request files in `dir/inbox/` in sorted order.
+pub fn list_maintenance_requests(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let inbox = dir.join("inbox");
+    if !inbox.exists() {
+        return Ok(Vec::new());
+    }
+    let mut files: Vec<PathBuf> = fs::read_dir(&inbox)?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+            !name.starts_with('.') && name.ends_with(".ctrl.json")
+        })
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
+/// Atomically write a daemon acknowledgment response for a processed maintenance request.
+pub fn write_maintenance_response(dir: &Path, resp: &MaintenanceResponse) -> io::Result<()> {
+    let inbox = dir.join("inbox");
+    fs::create_dir_all(&inbox)?;
+    let bytes = serde_json::to_vec(resp).map_err(|e| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("maintenance response serialize: {e}"),
+        )
+    })?;
+    let ack_path = maintenance_ack_path(dir, &resp.request_id);
+    crate::outbox::atomic_write_bytes(&ack_path, &bytes)
+}
+
+/// Wait for a live daemon to acknowledge `request_id` within `timeout`, cleaning up
+/// the ack file on success or the unacknowledged request file on timeout.
+pub fn wait_for_maintenance_response(
+    dir: &Path,
+    request_id: &str,
+    req_path: &Path,
+    timeout: Duration,
+) -> Result<MaintenanceResponse, String> {
+    let ack_path = maintenance_ack_path(dir, request_id);
+    let start = std::time::Instant::now();
+    loop {
+        if ack_path.exists() {
+            if let Ok(text) = fs::read_to_string(&ack_path) {
+                if let Ok(resp) = serde_json::from_str::<MaintenanceResponse>(&text) {
+                    let _ = fs::remove_file(&ack_path);
+                    return Ok(resp);
+                }
+            }
+        }
+        if start.elapsed() >= timeout {
+            let _ = fs::remove_file(req_path);
+            let _ = fs::remove_file(&ack_path);
+            return Err(format!(
+                "live daemon holding {}/heart.lock did not acknowledge maintenance request within {:.1}s",
+                dir.display(),
+                timeout.as_secs_f64()
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
 }
 
 fn unix_now_s() -> f64 {
@@ -926,7 +1056,7 @@ pub fn process_inbox_once_full(
         .filter(|p| p.is_file())
         .filter(|p| {
             let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if name.starts_with('.') || name.ends_with(".tmp") {
+            if name.starts_with('.') || name.ends_with(".tmp") || name.ends_with(".ctrl.json") {
                 return false;
             }
             matches!(
@@ -1057,7 +1187,9 @@ pub fn process_inbox_once_full(
         let base_file_ts = file_mtime_unix_s(&f);
         let is_relative_batch = is_jsonl
             && moments.len() > 1
-            && moments.iter().all(|(m, _)| m.ts.is_finite() && m.ts >= 0.0 && m.ts < 1_000_000_000.0)
+            && moments
+                .iter()
+                .all(|(m, _)| m.ts.is_finite() && m.ts >= 0.0 && m.ts < 1_000_000_000.0)
             && moments.iter().any(|(m, _)| m.ts > 0.0);
 
         let mut resolved = Vec::with_capacity(moments.len());
@@ -1095,9 +1227,7 @@ pub fn process_inbox_once_full(
         }
 
         let total_in_file = resolved.len();
-        let active_bruises = cached_bruises
-            .as_deref_mut()
-            .or(owned_bruises.as_mut());
+        let active_bruises = cached_bruises.as_deref_mut().or(owned_bruises.as_mut());
         let active_affinities = cached_affinities
             .as_deref_mut()
             .or(owned_affinities.as_mut());
@@ -1262,5 +1392,3 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
-
-

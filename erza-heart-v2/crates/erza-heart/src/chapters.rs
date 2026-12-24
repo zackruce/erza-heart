@@ -313,7 +313,12 @@ impl ChapterStore {
             .order
             .iter()
             .rev()
-            .find(|id| self.by_id.get(*id).map(|c| c.status == "open").unwrap_or(false))
+            .find(|id| {
+                self.by_id
+                    .get(*id)
+                    .map(|c| c.status == "open")
+                    .unwrap_or(false)
+            })
             .cloned()?;
         self.by_id.get_mut(&open_id)
     }
@@ -335,7 +340,10 @@ impl ChapterStore {
             .append(true)
             .open(Self::path(dir))?;
         let line = serde_json::to_string(ev).map_err(|e| {
-            io::Error::new(io::ErrorKind::InvalidData, format!("chapter serialize: {e}"))
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("chapter serialize: {e}"),
+            )
         })?;
         writeln!(f, "{line}")?;
         f.flush()?;
@@ -540,7 +548,10 @@ impl ChapterStore {
                 None => true,
                 Some(prev) => {
                     let dt = (rec.ts - prev.ts).max(0.0);
-                    dt >= gap_threshold || (rec.kind == "flood_enter" && !prev.flooded && buckets.last().map(|b| b.len()).unwrap_or(0) >= 3)
+                    dt >= gap_threshold
+                        || (rec.kind == "flood_enter"
+                            && !prev.flooded
+                            && buckets.last().map(|b| b.len()).unwrap_or(0) >= 3)
                 }
             };
             if start_new {
@@ -627,10 +638,7 @@ impl ChapterStore {
 /// acquires `chapters.lock`, archives the raw log to `dir/archive/`, collapses
 /// all events to one canonical latest record per chapter in original `order`,
 /// fsyncs a unique temp file, and atomically renames it over `chapters.jsonl`.
-pub fn compact_chapters_if_needed(
-    dir: &Path,
-    max_bytes: u64,
-) -> io::Result<Option<RotateReport>> {
+pub fn compact_chapters_if_needed(dir: &Path, max_bytes: u64) -> io::Result<Option<RotateReport>> {
     let _lock = ChapterLock::acquire(dir)?;
     let path = ChapterStore::path(dir);
     let meta = match fs::metadata(&path) {
@@ -667,10 +675,7 @@ pub fn compact_chapters_if_needed(
     let mut new_bytes = 0u64;
     let mut kept_lines = 0usize;
     let write_res: io::Result<()> = (|| {
-        let mut f = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)?;
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         for id in &store.order {
             if let Some(ch) = store.by_id.get(id) {
                 let action = if ch.status == "closed" {
@@ -850,17 +855,21 @@ mod tests {
             imagined: None,
             surprise_source: None,
         };
-        assert!(store
-            .record_moment(&dir, &m, "warmth", &state.now(), false)
-            .unwrap());
+        assert!(
+            store
+                .record_moment(&dir, &m, "warmth", &state.now(), false)
+                .unwrap()
+        );
 
         // Imagined dream moments must never mutate chapters.
         let mut dream_m = m.clone();
         dream_m.imagined = Some(true);
         dream_m.stimulus = "dream_echo".into();
-        assert!(!store
-            .record_moment(&dir, &dream_m, "dreaming", &state.now(), false)
-            .unwrap());
+        assert!(
+            !store
+                .record_moment(&dir, &dream_m, "dreaming", &state.now(), false)
+                .unwrap()
+        );
 
         let closed = store
             .close_chapter(&dir, &state, "content", 200.0, Some("wrapped cleanly"))
@@ -906,7 +915,10 @@ mod tests {
 
         // Daemon detects external open via reload_if_changed.
         assert!(daemon_store.reload_if_changed(&dir));
-        assert_eq!(daemon_store.current().map(|c| c.id.as_str()), Some("ch_0001"));
+        assert_eq!(
+            daemon_store.current().map(|c| c.id.as_str()),
+            Some("ch_0001")
+        );
 
         // Daemon records a moment (growth on same inode).
         let m = Moment {
@@ -924,9 +936,11 @@ mod tests {
             imagined: None,
             surprise_source: None,
         };
-        assert!(daemon_store
-            .record_moment(&dir, &m, "warmth", &state.now(), false)
-            .unwrap());
+        assert!(
+            daemon_store
+                .record_moment(&dir, &m, "warmth", &state.now(), false)
+                .unwrap()
+        );
 
         // External CLI closes ch_0001.
         let closed = cli_store
@@ -939,9 +953,11 @@ mod tests {
         // Daemon reloads and sees no open chapter; record_moment returns false and does not resurrect.
         assert!(daemon_store.reload_if_changed(&dir));
         assert!(daemon_store.current().is_none());
-        assert!(!daemon_store
-            .record_moment(&dir, &m, "warmth", &state.now(), false)
-            .unwrap());
+        assert!(
+            !daemon_store
+                .record_moment(&dir, &m, "warmth", &state.now(), false)
+                .unwrap()
+        );
 
         // Manually append a stale `updated` event for the already-closed ch_0001.
         let mut stale_ch = ch1.clone();
@@ -976,7 +992,8 @@ mod tests {
 
     #[test]
     fn semantic_compaction_collapses_chapters_jsonl_and_preserves_state_and_next_seq() {
-        let dir = std::env::temp_dir().join(format!("erza_chapters_compact_{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("erza_chapters_compact_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 

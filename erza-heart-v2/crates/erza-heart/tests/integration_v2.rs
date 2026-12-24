@@ -38,7 +38,10 @@ fn temp_dir(tag: &str) -> PathBuf {
 
 /// Canonical v1 reference walk over a moments file using the byte-identical
 /// params.json, signatures.json, and profiles.json.
-fn walk_journey(config_dir: &Path, feed_path: &Path) -> (Vec<String>, erza_heart::state::SpanRecord) {
+fn walk_journey(
+    config_dir: &Path,
+    feed_path: &Path,
+) -> (Vec<String>, erza_heart::state::SpanRecord) {
     let (params, _) = Params::load_checked(config_dir);
     let sigs = signatures::load_signatures(config_dir);
     let profs = profiles::load_profiles(config_dir);
@@ -148,7 +151,11 @@ fn chaos_corrupt_inbox_nan_moment_midwrite_restart_and_duplicate_delivery() {
     fs::write(inbox.join("04_valid_dup.json"), valid).unwrap();
 
     // 4. Mid-write `.tmp` file -> left untouched by inbox scanner.
-    fs::write(inbox.join("05_partial.json.tmp"), r#"{"stimulus":"in_flight"#).unwrap();
+    fs::write(
+        inbox.join("05_partial.json.tmp"),
+        r#"{"stimulus":"in_flight"#,
+    )
+    .unwrap();
 
     let sum = ledger::process_inbox_once(
         &dir,
@@ -163,9 +170,15 @@ fn chaos_corrupt_inbox_nan_moment_midwrite_restart_and_duplicate_delivery() {
     )
     .unwrap();
 
-    assert_eq!(sum.quarantined, 2, "corrupt + invalid uncertainty must quarantine");
+    assert_eq!(
+        sum.quarantined, 2,
+        "corrupt + invalid uncertainty must quarantine"
+    );
     assert_eq!(sum.applied_moments, 1, "valid moment must apply once");
-    assert_eq!(sum.skipped_duplicates, 1, "duplicate delivery must be skipped");
+    assert_eq!(
+        sum.skipped_duplicates, 1,
+        "duplicate delivery must be skipped"
+    );
     assert!(inbox.join("05_partial.json.tmp").exists());
     assert!(state.validate_finite().is_ok());
 
@@ -255,7 +268,13 @@ fn end_to_end_expect_bruise_query_and_dream_pipeline() {
         &ob,
         "erza-heart-dream",
         "night",
-        vec![("dreams.jsonl".into(), "dream_jsonl".into(), bytes, Some(dreams.len()), true)],
+        vec![(
+            "dreams.jsonl".into(),
+            "dream_jsonl".into(),
+            bytes,
+            Some(dreams.len()),
+            true,
+        )],
         None,
     )
     .unwrap();

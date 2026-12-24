@@ -169,9 +169,13 @@ fn bench_core_pulse_and_recognition_throughput() {
             uncertainty: 0.15,
             surprise: if i % 4 == 2 { 0.85 } else { 0.5 },
             pushes: if i % 4 == 2 {
-                [("cold".into(), 0.5), ("valence".into(), -0.4)].into_iter().collect()
+                [("cold".into(), 0.5), ("valence".into(), -0.4)]
+                    .into_iter()
+                    .collect()
             } else {
-                [("ache".into(), 0.3), ("nostalgia".into(), 0.4)].into_iter().collect()
+                [("ache".into(), 0.3), ("nostalgia".into(), 0.4)]
+                    .into_iter()
+                    .collect()
             },
             colour: None,
             texture: None,
@@ -290,7 +294,10 @@ fn stress_2000_moments_batch_and_sqlite_bulk_index() {
             uncertainty: 0.15,
             surprise: ((i % 10) as f64) / 10.0,
             pushes: [
-                (NAMES[i % 19].to_string(), if i % 5 == 0 { -0.3 } else { 0.35 }),
+                (
+                    NAMES[i % 19].to_string(),
+                    if i % 5 == 0 { -0.3 } else { 0.35 },
+                ),
                 (NAMES[(i + 7) % 19].to_string(), 0.2),
             ]
             .into_iter()
@@ -378,15 +385,7 @@ fn regression_zero_ts_inbox_retry_is_idempotent() {
     let mtime = fs::metadata(&fpath).unwrap().modified().unwrap();
 
     let sum1 = ledger::process_inbox_once(
-        &dir,
-        &mut state,
-        &params,
-        &sigs,
-        &profs,
-        &mut seen,
-        None,
-        None,
-        false,
+        &dir, &mut state, &params, &sigs, &profs, &mut seen, None, None, false,
     )
     .unwrap();
     assert_eq!(sum1.applied_moments, 1);
@@ -397,15 +396,7 @@ fn regression_zero_ts_inbox_retry_is_idempotent() {
     let _ = file.set_modified(mtime);
 
     let sum2 = ledger::process_inbox_once(
-        &dir,
-        &mut state,
-        &params,
-        &sigs,
-        &profs,
-        &mut seen,
-        None,
-        None,
-        false,
+        &dir, &mut state, &params, &sigs, &profs, &mut seen, None, None, false,
     )
     .unwrap();
     assert_eq!(sum2.applied_moments, 0);
@@ -473,15 +464,7 @@ fn regression_relative_jsonl_batch_anchors_monotonically_and_ticks_between_momen
     fs::write(inbox.join("01_ears_song.jsonl"), song).unwrap();
 
     let sum = ledger::process_inbox_once(
-        &dir,
-        &mut state,
-        &params,
-        &sigs,
-        &profs,
-        &mut seen,
-        None,
-        None,
-        false,
+        &dir, &mut state, &params, &sigs, &profs, &mut seen, None, None, false,
     )
     .unwrap();
     assert_eq!(sum.applied_moments, 3);

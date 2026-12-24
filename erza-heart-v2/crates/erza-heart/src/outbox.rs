@@ -56,10 +56,7 @@ pub fn fnv1a_64_hex(bytes: &[u8]) -> String {
 /// Build a unique sibling temp path that starts with `.` and ends with `.tmp`
 /// so directory scanners (e.g. `process_inbox_once_full`) ignore in-flight writes.
 pub fn unique_temp_path(path: &Path) -> PathBuf {
-    let fname = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("part");
+    let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("part");
     let pid = std::process::id();
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -82,7 +79,11 @@ pub fn atomic_write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut attempts = 0u32;
     let (tmp, mut f) = loop {
         let candidate = unique_temp_path(path);
-        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
             Ok(file) => break (candidate, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempts < 8 => {
                 attempts += 1;
@@ -188,7 +189,11 @@ pub fn write_batch(
     let pid = std::process::id();
     let seq = BATCH_SEQ.fetch_add(1, Ordering::Relaxed);
     let slug = sanitize_slug(label);
-    let batch_id = format!("{ts_ms}_{pid}_{seq:04}_{}_{}", sanitize_slug(producer), slug);
+    let batch_id = format!(
+        "{ts_ms}_{pid}_{seq:04}_{}_{}",
+        sanitize_slug(producer),
+        slug
+    );
     let batch_dir = outbox_dir.join(&batch_id);
     fs::create_dir_all(&batch_dir)?;
 
@@ -217,9 +222,8 @@ pub fn write_batch(
     };
 
     let manifest_path = outbox_dir.join(format!("manifest-{batch_id}.json"));
-    let manifest_json = serde_json::to_vec_pretty(&manifest).map_err(|e| {
-        io::Error::new(io::ErrorKind::InvalidData, format!("manifest json: {e}"))
-    })?;
+    let manifest_json = serde_json::to_vec_pretty(&manifest)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("manifest json: {e}")))?;
     atomic_write_bytes(&manifest_path, &manifest_json)?;
     Ok((manifest_path, manifest))
 }
@@ -273,7 +277,13 @@ mod tests {
             &dir,
             "erza-words",
             "same-label",
-            vec![("a.json".into(), "moment_json".into(), b"1".to_vec(), Some(1), true)],
+            vec![(
+                "a.json".into(),
+                "moment_json".into(),
+                b"1".to_vec(),
+                Some(1),
+                true,
+            )],
             None,
         )
         .unwrap();
@@ -281,7 +291,13 @@ mod tests {
             &dir,
             "erza-words",
             "same-label",
-            vec![("a.json".into(), "moment_json".into(), b"2".to_vec(), Some(1), true)],
+            vec![(
+                "a.json".into(),
+                "moment_json".into(),
+                b"2".to_vec(),
+                Some(1),
+                true,
+            )],
             None,
         )
         .unwrap();
@@ -314,4 +330,3 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
-

@@ -308,8 +308,8 @@ impl CompiledProfiles {
             );
         }
         let mut m = self.recognise_top3(now, source, dilation);
-        let ramp = ((dist - RESTING_RADIUS) / (RESTING_FULL_CONF_RADIUS - RESTING_RADIUS))
-            .clamp(0.0, 1.0);
+        let ramp =
+            ((dist - RESTING_RADIUS) / (RESTING_FULL_CONF_RADIUS - RESTING_RADIUS)).clamp(0.0, 1.0);
         m.confidence *= 0.45 + 0.55 * ramp;
         (m, false)
     }
@@ -343,17 +343,119 @@ fn p(name: &str, pairs: &[(&str, f64)]) -> Profile {
 
 pub fn builtin_profiles() -> Vec<Profile> {
     vec![
-        p("joy", &[("valence", 0.8), ("euphoria", 0.7), ("arousal", 0.6), ("warmth", 0.5), ("calm", 0.3)]),
-        p("contentment", &[("valence", 0.5), ("calm", 0.8), ("warmth", 0.5), ("bliss", 0.4), ("tension", 0.05)]),
-        p("longing", &[("ache", 0.75), ("pull", 0.7), ("nostalgia", 0.5), ("heat", 0.35), ("valence", -0.1), ("tension", 0.35)]),
-        p("frustrated desire", &[("heat", 0.7), ("pull", 0.65), ("frustration", 0.7), ("tension", 0.6), ("ache", 0.45)]),
-        p("melancholy", &[("valence", -0.45), ("ache", 0.5), ("nostalgia", 0.6), ("arousal", 0.15), ("calm", 0.3)]),
-        p("frisson", &[("wonder", 0.8), ("arousal", 0.75), ("release", 0.6), ("euphoria", 0.5), ("valence", 0.6)]),
-        p("excitement", &[("arousal", 0.8), ("tension", 0.55), ("drive", 0.6), ("valence", 0.45), ("pull", 0.5)]),
-        p("anxiety", &[("arousal", 0.8), ("tension", 0.75), ("valence", -0.4), ("frustration", 0.3), ("fear", 0.35), ("calm", 0.02)]),
-        p("fear", &[("fear", 0.85), ("arousal", 0.7), ("tension", 0.6), ("valence", -0.5), ("cold", 0.3), ("calm", 0.02)]),
-        p("recoil", &[("disgust", 0.8), ("cold", 0.6), ("valence", -0.6), ("tension", 0.4), ("warmth", 0.02)]),
-        p("tenderness", &[("warmth", 0.85), ("intimacy", 0.8), ("valence", 0.55), ("calm", 0.5), ("pull", 0.4)]),
+        p(
+            "joy",
+            &[
+                ("valence", 0.8),
+                ("euphoria", 0.7),
+                ("arousal", 0.6),
+                ("warmth", 0.5),
+                ("calm", 0.3),
+            ],
+        ),
+        p(
+            "contentment",
+            &[
+                ("valence", 0.5),
+                ("calm", 0.8),
+                ("warmth", 0.5),
+                ("bliss", 0.4),
+                ("tension", 0.05),
+            ],
+        ),
+        p(
+            "longing",
+            &[
+                ("ache", 0.75),
+                ("pull", 0.7),
+                ("nostalgia", 0.5),
+                ("heat", 0.35),
+                ("valence", -0.1),
+                ("tension", 0.35),
+            ],
+        ),
+        p(
+            "frustrated desire",
+            &[
+                ("heat", 0.7),
+                ("pull", 0.65),
+                ("frustration", 0.7),
+                ("tension", 0.6),
+                ("ache", 0.45),
+            ],
+        ),
+        p(
+            "melancholy",
+            &[
+                ("valence", -0.45),
+                ("ache", 0.5),
+                ("nostalgia", 0.6),
+                ("arousal", 0.15),
+                ("calm", 0.3),
+            ],
+        ),
+        p(
+            "frisson",
+            &[
+                ("wonder", 0.8),
+                ("arousal", 0.75),
+                ("release", 0.6),
+                ("euphoria", 0.5),
+                ("valence", 0.6),
+            ],
+        ),
+        p(
+            "excitement",
+            &[
+                ("arousal", 0.8),
+                ("tension", 0.55),
+                ("drive", 0.6),
+                ("valence", 0.45),
+                ("pull", 0.5),
+            ],
+        ),
+        p(
+            "anxiety",
+            &[
+                ("arousal", 0.8),
+                ("tension", 0.75),
+                ("valence", -0.4),
+                ("frustration", 0.3),
+                ("fear", 0.35),
+                ("calm", 0.02),
+            ],
+        ),
+        p(
+            "fear",
+            &[
+                ("fear", 0.85),
+                ("arousal", 0.7),
+                ("tension", 0.6),
+                ("valence", -0.5),
+                ("cold", 0.3),
+                ("calm", 0.02),
+            ],
+        ),
+        p(
+            "recoil",
+            &[
+                ("disgust", 0.8),
+                ("cold", 0.6),
+                ("valence", -0.6),
+                ("tension", 0.4),
+                ("warmth", 0.02),
+            ],
+        ),
+        p(
+            "tenderness",
+            &[
+                ("warmth", 0.85),
+                ("intimacy", 0.8),
+                ("valence", 0.55),
+                ("calm", 0.5),
+                ("pull", 0.4),
+            ],
+        ),
     ]
 }
 
@@ -379,9 +481,7 @@ pub fn load_profiles_checked(dir: &Path) -> (Vec<Profile>, Vec<String>) {
             if let Some(pat) = item.get("pattern").and_then(|v| v.as_object()) {
                 for key in pat.keys() {
                     if !dials::is_valid(key) {
-                        warnings.push(format!(
-                            "profile '{pname}' references unknown dial '{key}'"
-                        ));
+                        warnings.push(format!("profile '{pname}' references unknown dial '{key}'"));
                     }
                 }
             }
@@ -429,7 +529,13 @@ pub fn recognise_in(
     let now_arr = now.as_array();
     let now_inv_norm = compute_inv_norm(&now_arr);
     if now_inv_norm == 0.0 || set.is_empty() {
-        return (vec![Reading { name: "unmapped".into(), share: 1.0 }], 0.0);
+        return (
+            vec![Reading {
+                name: "unmapped".into(),
+                share: 1.0,
+            }],
+            0.0,
+        );
     }
 
     let mut top_idx = [usize::MAX; 3];
@@ -485,7 +591,13 @@ pub fn recognise_in(
         0.0
     };
     if confidence < 0.35 {
-        return (vec![Reading { name: "unmapped".into(), share: 1.0 }], confidence);
+        return (
+            vec![Reading {
+                name: "unmapped".into(),
+                share: 1.0,
+            }],
+            confidence,
+        );
     }
 
     let mut top = Vec::with_capacity(3);
@@ -562,8 +674,8 @@ pub fn recognise_with_baseline(
         );
     }
     let (readings, raw_conf) = recognise_in(set, now, source, dilation);
-    let ramp = ((dist - RESTING_RADIUS) / (RESTING_FULL_CONF_RADIUS - RESTING_RADIUS))
-        .clamp(0.0, 1.0);
+    let ramp =
+        ((dist - RESTING_RADIUS) / (RESTING_FULL_CONF_RADIUS - RESTING_RADIUS)).clamp(0.0, 1.0);
     let conf = raw_conf * (0.45 + 0.55 * ramp);
     (readings, conf, false)
 }
@@ -597,7 +709,11 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/profiles.json");
         let text = std::fs::read_to_string(path).expect("profiles.json must ship with the crate");
         let set: Vec<Profile> = serde_json::from_str(&text).expect("profiles.json must parse");
-        assert!(set.len() >= 90, "full EMOTIONS set expected, got {}", set.len());
+        assert!(
+            set.len() >= 90,
+            "full EMOTIONS set expected, got {}",
+            set.len()
+        );
         assert!(set.iter().any(|x| x.name == "The Mirror Hum"));
         assert!(set.iter().any(|x| x.name == "The Long Second"));
     }
@@ -667,7 +783,10 @@ mod tests {
         let (act_readings, act_conf, act_resting) =
             recognise_with_baseline(&set, &active, &baseline, None, Some(1.0));
         assert!(!act_resting);
-        assert!(act_conf >= 0.35, "active state must have confidence >= 0.35, got {act_conf}");
+        assert!(
+            act_conf >= 0.35,
+            "active state must have confidence >= 0.35, got {act_conf}"
+        );
         assert_ne!(act_readings[0].name, "resting");
 
         // CompiledProfiles zero-alloc path must match recognise_with_baseline identically.
@@ -685,4 +804,3 @@ mod tests {
         assert!((c_act.confidence - act_conf).abs() < 1e-12);
     }
 }
-

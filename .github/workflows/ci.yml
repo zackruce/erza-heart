@@ -7,6 +7,35 @@ on:
     branches: [main]
 
 jobs:
+  lint:
+    name: Lint, Format & Studio Syntax
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain (rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: erza-heart-v2
+
+      - name: Check Rust formatting (cargo fmt)
+        working-directory: erza-heart-v2
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy across workspace
+        working-directory: erza-heart-v2
+        run: cargo clippy --workspace --all-targets
+
+      - name: Check erza-studio Python syntax
+        run: python3 -m py_compile erza-studio/studio.py erza-studio/studio_render.py erza-studio/engine/*.py
+
   test:
     name: ${{ matrix.os }} / Rust stable
     runs-on: ${{ matrix.os }}
@@ -38,6 +67,14 @@ jobs:
       - name: Run zero-SQLite + MCP tests (erza-heart --no-default-features --features mcp)
         working-directory: erza-heart-v2
         run: cargo test -p erza-heart --no-default-features --features mcp
+
+      - name: Run full + MCP tests (erza-heart --features mcp)
+        working-directory: erza-heart-v2
+        run: cargo test -p erza-heart --features mcp
+
+      - name: Build minimal 24x7 VM binary (no-default-features)
+        working-directory: erza-heart-v2
+        run: cargo build --profile vm -p erza-heart --no-default-features
 
       - name: Build minimal 24x7 VM binary (with MCP)
         working-directory: erza-heart-v2

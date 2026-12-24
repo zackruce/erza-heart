@@ -73,7 +73,8 @@ pub fn decode_and_resample(path: &Path) -> Result<DecodedAudio, String> {
     let src_sr = track
         .codec_params
         .sample_rate
-        .ok_or_else(|| "missing sample rate in audio stream".to_string())? as usize;
+        .ok_or_else(|| "missing sample rate in audio stream".to_string())?
+        as usize;
     validate_sample_rate(src_sr)?;
 
     let max_decoded_frames = src_sr
@@ -233,7 +234,8 @@ pub fn resample_mono(mono: &[f32], src_sr: usize, dst_sr: usize) -> Result<Vec<f
     let chunk_size = 1024usize;
     let mut resampler = FftFixedIn::<f32>::new(src_sr, dst_sr, chunk_size, 2, 1)
         .map_err(|e| format!("rubato mono init ({src_sr}->{dst_sr}): {e}"))?;
-    let est_out = ((mono.len() as u64 * dst_sr as u64) / src_sr.max(1) as u64) as usize + chunk_size * 2;
+    let est_out =
+        ((mono.len() as u64 * dst_sr as u64) / src_sr.max(1) as u64) as usize + chunk_size * 2;
     let mut out = Vec::with_capacity(est_out);
     let mut out_buf = resampler.output_buffer_allocate(true);
     let mut pos = 0usize;
@@ -310,21 +312,31 @@ pub fn write_test_wav(path: &Path, sample_rate: u32, mono: &[f32]) -> Result<(),
     let file = File::create(path).map_err(|e| format!("create wav: {e}"))?;
     let mut f = BufWriter::with_capacity(64 * 1024, file);
     f.write_all(b"RIFF").map_err(|e| e.to_string())?;
-    f.write_all(&riff_size.to_le_bytes()).map_err(|e| e.to_string())?;
+    f.write_all(&riff_size.to_le_bytes())
+        .map_err(|e| e.to_string())?;
     f.write_all(b"WAVE").map_err(|e| e.to_string())?;
     f.write_all(b"fmt ").map_err(|e| e.to_string())?;
-    f.write_all(&16u32.to_le_bytes()).map_err(|e| e.to_string())?;
-    f.write_all(&1u16.to_le_bytes()).map_err(|e| e.to_string())?;
-    f.write_all(&num_channels.to_le_bytes()).map_err(|e| e.to_string())?;
-    f.write_all(&sample_rate.to_le_bytes()).map_err(|e| e.to_string())?;
-    f.write_all(&byte_rate.to_le_bytes()).map_err(|e| e.to_string())?;
-    f.write_all(&block_align.to_le_bytes()).map_err(|e| e.to_string())?;
-    f.write_all(&bits_per_sample.to_le_bytes()).map_err(|e| e.to_string())?;
+    f.write_all(&16u32.to_le_bytes())
+        .map_err(|e| e.to_string())?;
+    f.write_all(&1u16.to_le_bytes())
+        .map_err(|e| e.to_string())?;
+    f.write_all(&num_channels.to_le_bytes())
+        .map_err(|e| e.to_string())?;
+    f.write_all(&sample_rate.to_le_bytes())
+        .map_err(|e| e.to_string())?;
+    f.write_all(&byte_rate.to_le_bytes())
+        .map_err(|e| e.to_string())?;
+    f.write_all(&block_align.to_le_bytes())
+        .map_err(|e| e.to_string())?;
+    f.write_all(&bits_per_sample.to_le_bytes())
+        .map_err(|e| e.to_string())?;
     f.write_all(b"data").map_err(|e| e.to_string())?;
-    f.write_all(&data_bytes.to_le_bytes()).map_err(|e| e.to_string())?;
+    f.write_all(&data_bytes.to_le_bytes())
+        .map_err(|e| e.to_string())?;
     for &s in mono {
         let clamped = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
-        f.write_all(&clamped.to_le_bytes()).map_err(|e| e.to_string())?;
+        f.write_all(&clamped.to_le_bytes())
+            .map_err(|e| e.to_string())?;
     }
     f.flush().map_err(|e| e.to_string())
 }
@@ -336,7 +348,8 @@ mod tests {
 
     #[test]
     fn decode_rejects_malformed_44byte_wav_without_oom() {
-        let path = std::env::temp_dir().join(format!("erza_ears_oom_wav_{}.wav", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("erza_ears_oom_wav_{}.wav", std::process::id()));
         // 44-byte WAV header claiming data chunk size = 0x7FFFFFFC (~2.14 GB) with 0 payload bytes.
         let mut hdr = Vec::with_capacity(44);
         hdr.extend_from_slice(b"RIFF");
@@ -356,7 +369,10 @@ mod tests {
         fs::write(&path, &hdr).unwrap();
 
         let res = decode_and_resample(&path);
-        assert!(res.is_err(), "44-byte malformed WAV must return Err cleanly without OOM");
+        assert!(
+            res.is_err(),
+            "44-byte malformed WAV must return Err cleanly without OOM"
+        );
         let _ = fs::remove_file(&path);
     }
 

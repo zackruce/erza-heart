@@ -15,8 +15,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, BufRead, BufReader};
 use std::path::Path;
 
 use crate::moment::Moment;
@@ -138,19 +138,33 @@ impl ExpectModel {
     }
 
     /// Rebuild a clean v2 expectation model deterministically from `ledger.jsonl`.
+    /// Streams line-by-line via `BufReader` to keep heap usage bounded on large ledgers.
     /// Imagined dream moments (`imagined == Some(true)`) are excluded so dreams
     /// never corrupt real musical/conversational expectations.
     pub fn rebuild_from_ledger(dir: &Path) -> io::Result<Self> {
         let mut model = Self::default();
         let ledger_path = dir.join("ledger.jsonl");
-        if let Ok(text) = fs::read_to_string(ledger_path) {
-            for line in text.lines().filter(|l| !l.trim().is_empty()) {
-                if let Ok(m) = serde_json::from_str::<Moment>(line) {
-                    if m.imagined == Some(true) {
-                        continue;
-                    }
-                    model.observe_moment(&m.source, &m.stimulus, m.ts);
+        let file = match File::open(ledger_path) {
+            Ok(f) => f,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(model),
+            Err(e) => return Err(e),
+        };
+        let mut reader = BufReader::new(file);
+        let mut line = String::new();
+        loop {
+            line.clear();
+            if reader.read_line(&mut line)? == 0 {
+                break;
+            }
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Ok(m) = serde_json::from_str::<Moment>(trimmed) {
+                if m.imagined == Some(true) {
+                    continue;
                 }
+                model.observe_moment(&m.source, &m.stimulus, m.ts);
             }
         }
         Ok(model)
@@ -382,8 +396,7 @@ impl ExpectModel {
         // out-of-sample predictive surprise.
         if self.total_events > 0 {
             let s = self.surprise_for_moment(source, stimulus, ts);
-            self.ema_surprise =
-                (1.0 - EMA_ALPHA) * self.ema_surprise + EMA_ALPHA * s;
+            self.ema_surprise = (1.0 - EMA_ALPHA) * self.ema_surprise + EMA_ALPHA * s;
             if s >= 0.65 {
                 self.high_surprise_streak = self.high_surprise_streak.saturating_add(1);
             } else {
@@ -485,10 +498,7 @@ impl ExpectModel {
     /// Helper returning unigram summary counts as a standard HashMap.
     #[allow(dead_code)]
     pub fn counts_map(&self) -> HashMap<String, u64> {
-        self.unigrams
-            .iter()
-            .map(|(k, &v)| (k.clone(), v))
-            .collect()
+        self.unigrams.iter().map(|(k, &v)| (k.clone(), v)).collect()
     }
 }
 
@@ -546,7 +556,10 @@ mod tests {
         // Rhythm shock (300s late vs 10s rhythm) adds gentle bounded timing surprise
         let s_on_time = model.surprise_for_moment("zack", "warm_reply", t + 10.0);
         let s_late = model.surprise_for_moment("zack", "warm_reply", t + 300.0);
-        assert!(s_late > s_on_time, "late arrival must raise timing surprise ({s_late} vs {s_on_time})");
+        assert!(
+            s_late > s_on_time,
+            "late arrival must raise timing surprise ({s_late} vs {s_on_time})"
+        );
 
         // Seamless v1 migration check
         let dir = std::env::temp_dir().join(format!("erza_v2_mig_{}", std::process::id()));
@@ -584,6 +597,39 @@ mod tests {
         let reloaded = ExpectModel::load_or_default(&dir);
         assert_eq!(reloaded.total_events, 2);
         assert_eq!(reloaded.schema_version, 2);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rebuild_from_ledger_streams_skipping_empty_malformed_and_missing_files() {
+        let dir =
+            std::env::temp_dir().join(format!("erza_v2_expect_stream_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // Missing ledger.jsonl yields an empty default model cleanly.
+        let empty = ExpectModel::rebuild_from_ledger(&dir).unwrap();
+        assert_eq!(empty.total_events, 0);
+
+        let lines = concat!(
+            "\n",
+            "   \n",
+            "{not valid json}\n",
+            r#"{"ts":10.0,"source":"zack","stimulus":"warm_greeting","why":"hi","uncertainty":0.1,"surprise":0.4,"pushes":{}}"#,
+            "\n",
+            r#"{"ts":20.0,"source":"self","stimulus":"dream_skip","why":"dream","uncertainty":0.5,"surprise":0.5,"pushes":{},"imagined":true}"#,
+            "\n",
+            r#"{"ts":30.0,"source":"zack","stimulus":"shared_laugh","why":"laugh","uncertainty":0.1,"surprise":0.3,"pushes":{}}"#,
+            "\n"
+        );
+        fs::write(dir.join("ledger.jsonl"), lines).unwrap();
+
+        let model = ExpectModel::rebuild_from_ledger(&dir).unwrap();
+        assert_eq!(model.total_events, 2);
+        assert_eq!(model.prev2.as_deref(), Some("warm_greeting"));
+        assert_eq!(model.prev1.as_deref(), Some("shared_laugh"));
+        assert!(!model.unigrams.contains_key("dream_skip"));
 
         let _ = fs::remove_dir_all(&dir);
     }

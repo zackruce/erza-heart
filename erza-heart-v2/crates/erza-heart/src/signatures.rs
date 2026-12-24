@@ -29,14 +29,20 @@ pub fn load_signatures_checked(dir: &Path) -> (HashMap<String, Signature>, Vec<S
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) => {
-            warnings.push(format!("signatures.json not loaded ({}): {e}", path.display()));
+            warnings.push(format!(
+                "signatures.json not loaded ({}): {e}",
+                path.display()
+            ));
             return (HashMap::new(), warnings);
         }
     };
     let map: HashMap<String, Signature> = match serde_json::from_str(&text) {
         Ok(m) => m,
         Err(e) => {
-            warnings.push(format!("signatures.json parse error ({}): {e}", path.display()));
+            warnings.push(format!(
+                "signatures.json parse error ({}): {e}",
+                path.display()
+            ));
             return (HashMap::new(), warnings);
         }
     };
@@ -192,4 +198,3 @@ mod tests {
         assert_eq!(r.colour.as_deref(), Some("ember-orange"));
     }
 }
-

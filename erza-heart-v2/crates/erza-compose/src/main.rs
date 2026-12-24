@@ -9,8 +9,10 @@ mod synth;
 
 use erza_heart::moment::Moment;
 use erza_heart::outbox;
-use midly::num::{u15, u24, u28, u4, u7};
-use midly::{Format, Header, MetaMessage, MidiMessage, Smf, Timing, Track, TrackEvent, TrackEventKind};
+use midly::num::{u4, u7, u15, u24, u28};
+use midly::{
+    Format, Header, MetaMessage, MidiMessage, Smf, Timing, Track, TrackEvent, TrackEventKind,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -218,9 +220,7 @@ pub fn compose_from_intent(
         0,
         TrackEventKind::Midi {
             channel: u4::new(1),
-            message: MidiMessage::ProgramChange {
-                program: bass_prog,
-            },
+            message: MidiMessage::ProgramChange { program: bass_prog },
         },
     )];
     let mut lead_ev: Vec<(u32, TrackEventKind<'static>)> = vec![(
@@ -271,14 +271,16 @@ pub fn compose_from_intent(
 
     for (sec_idx, sec) in intent.sections.iter().enumerate() {
         let sec_start_s = cur_tick as f64 * secs_per_tick;
-        let use_drums = sec.instruments.is_empty()
-            || sec.instruments.iter().any(|x| x == "drums");
-        let use_bass = sec.instruments.is_empty()
-            || sec.instruments.iter().any(|x| x == "bass");
+        let use_drums = sec.instruments.is_empty() || sec.instruments.iter().any(|x| x == "drums");
+        let use_bass = sec.instruments.is_empty() || sec.instruments.iter().any(|x| x == "bass");
         let use_lead = sec.instruments.is_empty()
-            || sec.instruments.iter().any(|x| x == "voice" || x == "strings" || x == "synth");
+            || sec
+                .instruments
+                .iter()
+                .any(|x| x == "voice" || x == "strings" || x == "synth");
 
-        let (vel, play_drums_here, play_bass_here, stim_note, lastness) = match sec.energy.as_str() {
+        let (vel, play_drums_here, play_bass_here, stim_note, lastness) = match sec.energy.as_str()
+        {
             "quiet" => (54u8, false, false, "compose_quiet_opening", 1.0),
             "build" => (78u8, true, true, "compose_tension_build", 1.0),
             "hold" => (62u8, false, false, "compose_withheld_drop", 1.0),
@@ -299,7 +301,8 @@ pub fn compose_from_intent(
 
             // Harmony block chord (clamped to piano nature range).
             for &iv in &intervals {
-                let note = clamp_to_instrument(intent.root_midi as i32 + iv, by_id.get("piano").copied());
+                let note =
+                    clamp_to_instrument(intent.root_midi as i32 + iv, by_id.get("piano").copied());
                 harm_ev.push((
                     bar_tick,
                     TrackEventKind::Midi {
@@ -324,8 +327,10 @@ pub fn compose_from_intent(
 
             // Patient monophonic bass root (respects bass range & dropout silence).
             if use_bass && play_bass_here {
-                let bass_note =
-                    clamp_to_instrument(intent.root_midi as i32 + intervals[0] - 12, by_id.get("bass").copied());
+                let bass_note = clamp_to_instrument(
+                    intent.root_midi as i32 + intervals[0] - 12,
+                    by_id.get("bass").copied(),
+                );
                 bass_ev.push((
                     bar_tick,
                     TrackEventKind::Midi {
@@ -603,7 +608,10 @@ fn parse_compose_args(args: &[String]) -> Result<Option<ComposeCli>, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.get(1).is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version")) {
+    if args
+        .get(1)
+        .is_some_and(|a| matches!(a.as_str(), "-V" | "--version" | "version"))
+    {
         println!("erza-compose v{}", env!("CARGO_PKG_VERSION"));
         return;
     }
@@ -628,11 +636,41 @@ fn main() {
             root_midi: 57,
             mode: "minor".into(),
             sections: vec![
-                SectionIntent { name: "intro".into(), bars: 2, energy: "quiet".into(), instruments: vec!["piano".into()] },
-                SectionIntent { name: "build".into(), bars: 2, energy: "build".into(), instruments: vec!["piano".into(), "bass".into(), "drums".into()] },
-                SectionIntent { name: "hold".into(), bars: 1, energy: "hold".into(), instruments: vec!["piano".into(), "voice".into()] },
-                SectionIntent { name: "chorus".into(), bars: 2, energy: "return_changed".into(), instruments: vec!["piano".into(), "bass".into(), "drums".into(), "voice".into()] },
-                SectionIntent { name: "outro".into(), bars: 1, energy: "outro".into(), instruments: vec!["piano".into()] },
+                SectionIntent {
+                    name: "intro".into(),
+                    bars: 2,
+                    energy: "quiet".into(),
+                    instruments: vec!["piano".into()],
+                },
+                SectionIntent {
+                    name: "build".into(),
+                    bars: 2,
+                    energy: "build".into(),
+                    instruments: vec!["piano".into(), "bass".into(), "drums".into()],
+                },
+                SectionIntent {
+                    name: "hold".into(),
+                    bars: 1,
+                    energy: "hold".into(),
+                    instruments: vec!["piano".into(), "voice".into()],
+                },
+                SectionIntent {
+                    name: "chorus".into(),
+                    bars: 2,
+                    energy: "return_changed".into(),
+                    instruments: vec![
+                        "piano".into(),
+                        "bass".into(),
+                        "drums".into(),
+                        "voice".into(),
+                    ],
+                },
+                SectionIntent {
+                    name: "outro".into(),
+                    bars: 1,
+                    energy: "outro".into(),
+                    instruments: vec!["piano".into()],
+                },
             ],
         }
     } else if let Some(p) = cli.intent_path {
@@ -649,7 +687,12 @@ fn main() {
         return;
     };
 
-    if let Err(e) = run_compose(&intent, &cli.instruments_path, &cli.outbox_dir, cli.render_wav) {
+    if let Err(e) = run_compose(
+        &intent,
+        &cli.instruments_path,
+        &cli.outbox_dir,
+        cli.render_wav,
+    ) {
         eprintln!("error: {e}");
         std::process::exit(2);
     }
@@ -673,9 +716,29 @@ mod tests {
             root_midi: 60,
             mode: "minor".into(),
             sections: vec![
-                SectionIntent { name: "intro".into(), bars: 1, energy: "quiet".into(), instruments: vec!["piano".into()] },
-                SectionIntent { name: "drop".into(), bars: 2, energy: "drop".into(), instruments: vec!["piano".into(), "bass".into(), "drums".into(), "voice".into()] },
-                SectionIntent { name: "outro".into(), bars: 1, energy: "outro".into(), instruments: vec!["piano".into()] },
+                SectionIntent {
+                    name: "intro".into(),
+                    bars: 1,
+                    energy: "quiet".into(),
+                    instruments: vec!["piano".into()],
+                },
+                SectionIntent {
+                    name: "drop".into(),
+                    bars: 2,
+                    energy: "drop".into(),
+                    instruments: vec![
+                        "piano".into(),
+                        "bass".into(),
+                        "drums".into(),
+                        "voice".into(),
+                    ],
+                },
+                SectionIntent {
+                    name: "outro".into(),
+                    bars: 1,
+                    energy: "outro".into(),
+                    instruments: vec!["piano".into()],
+                },
             ],
         };
 
