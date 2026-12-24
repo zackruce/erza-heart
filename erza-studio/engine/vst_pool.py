@@ -406,6 +406,13 @@ class StudioEnginePool:
         self._sg_root = None
         self._sg_tail = None
         self._fx_cache: dict[str, Any] = {}
+        self._fx_defaults: dict[str, tuple[bytes | None, dict[str, Any]]] = {}
+
+    def __enter__(self) -> StudioEnginePool:
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
 
     def close(self) -> None:
         """Reset all loaded plugins and retire references at module scope until process exit."""
@@ -424,7 +431,47 @@ class StudioEnginePool:
         self._sforzando = None
         self._surge = None
         self._fx_cache.clear()
+        self._fx_defaults.clear()
         gc.collect()
+
+    @staticmethod
+    def _capture_fx_defaults(plugin: Any) -> tuple[bytes | None, dict[str, Any]]:
+        """Capture factory default state via raw_state with parameter-value fallback."""
+        default_raw_state: bytes | None = None
+        try:
+            raw = getattr(plugin, "raw_state", None)
+            if isinstance(raw, (bytes, bytearray)):
+                default_raw_state = bytes(raw)
+        except Exception:
+            default_raw_state = None
+
+        default_params: dict[str, Any] = {}
+        params = getattr(plugin, "parameters", None)
+        if isinstance(params, dict):
+            for pname in params:
+                try:
+                    default_params[pname] = getattr(plugin, pname)
+                except Exception:
+                    pass
+        return default_raw_state, default_params
+
+    @staticmethod
+    def _restore_fx_defaults(plugin: Any, defaults: tuple[bytes | None, dict[str, Any]]) -> None:
+        """Restore captured default state before calling plugin.reset()."""
+        default_raw_state, default_params = defaults
+        restored_raw = False
+        if default_raw_state is not None:
+            try:
+                plugin.raw_state = default_raw_state
+                restored_raw = True
+            except Exception:
+                restored_raw = False
+        if not restored_raw and default_params:
+            for pname, pval in default_params.items():
+                try:
+                    setattr(plugin, pname, pval)
+                except Exception:
+                    pass
 
     def _ensure_sforzando(self):
         if self._sforzando is None:
@@ -452,11 +499,15 @@ class StudioEnginePool:
         return self._surge
 
     def load_fx(self, name_or_path: str):
-        plugin_path = resolve_vst3_fx(name_or_path)
+        plugin_path = resolve_vst3_fx(name_or_path).resolve()
         key = str(plugin_path)
         if key not in self._fx_cache:
-            self._fx_cache[key] = pedalboard.load_plugin(key)
-        plugin = self._fx_cache[key]
+            plugin = pedalboard.load_plugin(key)
+            self._fx_cache[key] = plugin
+            self._fx_defaults[key] = self._capture_fx_defaults(plugin)
+        else:
+            plugin = self._fx_cache[key]
+            self._restore_fx_defaults(plugin, self._fx_defaults[key])
         plugin.reset()
         return plugin
 

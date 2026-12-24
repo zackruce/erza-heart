@@ -85,15 +85,18 @@ def _resample_linear(stereo: np.ndarray, new_len: int) -> np.ndarray:
     )
 
 
-def _load_stereo_resampled(path: Path, target_sr: int, cache: dict[Path, np.ndarray]) -> np.ndarray:
-    if path in cache:
-        return cache[path]
+def _load_stereo_resampled(
+    path: Path, target_sr: int, cache: dict[tuple[Any, ...], np.ndarray]
+) -> np.ndarray:
+    cache_key = (path, target_sr)
+    if cache_key in cache:
+        return cache[cache_key]
     data, sr = sf.read(str(path), dtype="float32", always_2d=True)
     stereo = np.stack([data[:, 0], data[:, 0]], axis=0) if data.shape[1] == 1 else data[:, :2].T.copy()
     if sr != target_sr and stereo.shape[1] > 1:
         new_len = max(1, int(round(stereo.shape[1] * (target_sr / float(sr)))))
         stereo = _resample_linear(stereo, new_len)
-    cache[path] = stereo
+    cache[cache_key] = stereo
     return stereo
 
 
@@ -103,8 +106,19 @@ def render_sample_track(
     total_samples: int,
     sample_rate: int,
     preroll_s: float = 0.15,
+    audio_cache: dict[tuple[Any, ...], np.ndarray] | None = None,
 ) -> tuple[np.ndarray, int]:
     """Render a one-shot sample or sample-kit track into a (2, total_samples) buffer."""
+    if not math.isfinite(bpm) or bpm <= 0:
+        raise ValueError(f"Invalid bpm={bpm!r}: bpm must be a finite number > 0")
+
+    for pat in track.get("patterns", []):
+        spb = int(pat.get("steps_per_bar", 16))
+        if spb <= 0:
+            raise ValueError(
+                f"Invalid steps_per_bar={spb!r} in sample track {track.get('name', '?')!r}: must be > 0"
+            )
+
     if total_samples <= 0:
         return np.zeros((2, 0), dtype=np.float32), 0
 
@@ -175,15 +189,43 @@ def render_sample_track(
                     hits.append((t_on, p, vel, semis, rev, None, choke))
 
     hits.sort(key=lambda x: x[0])
+
+    # O(H) reverse pass to precompute next strictly-later hit in the same choke group
+    next_choke_time: list[float | None] = [None] * len(hits)
+    choke_latest: dict[str, float] = {}
+    choke_strict_after: dict[str, float | None] = {}
+    for idx in range(len(hits) - 1, -1, -1):
+        t_on = hits[idx][0]
+        choke = hits[idx][6]
+        if choke is None:
+            continue
+        prev_t = choke_latest.get(choke)
+        if prev_t is None:
+            next_choke_time[idx] = None
+            choke_latest[choke] = t_on
+            choke_strict_after[choke] = None
+        elif prev_t > t_on:
+            next_choke_time[idx] = prev_t
+            choke_strict_after[choke] = prev_t
+            choke_latest[choke] = t_on
+        else:
+            # Simultaneous hit in the same choke group: must not choke each other
+            next_choke_time[idx] = choke_strict_after.get(choke)
+
     out = np.zeros((2, total_samples), dtype=np.float32)
-    audio_cache: dict[Path, np.ndarray] = {}
+    cache: dict[tuple[Any, ...], np.ndarray] = audio_cache if audio_cache is not None else {}
 
     for idx, (t_on, path, vel, semis, rev, max_dur_s, choke) in enumerate(hits):
-        clip = _load_stereo_resampled(path, sample_rate, audio_cache)
-        if abs(semis) >= 1e-4 and clip.shape[1] >= 2:
-            clip = _resample_linear(clip, max(2, int(round(clip.shape[1] / (2.0 ** (semis / 12.0))))))
-        if rev:
-            clip = clip[:, ::-1].copy()
+        semis_key = round(semis, 4) if abs(semis) >= 1e-4 else 0.0
+        variant_key = (path, sample_rate, semis_key, rev)
+        clip = cache.get(variant_key)
+        if clip is None:
+            clip = _load_stereo_resampled(path, sample_rate, cache)
+            if semis_key != 0.0 and clip.shape[1] >= 2:
+                clip = _resample_linear(clip, max(2, int(round(clip.shape[1] / (2.0 ** (semis / 12.0))))))
+            if rev:
+                clip = clip[:, ::-1].copy()
+            cache[variant_key] = clip
 
         start_i = max(0, int(round(t_on * sample_rate)))
         if start_i >= total_samples:
@@ -192,19 +234,19 @@ def render_sample_track(
         clip_len = clip.shape[1]
         if max_dur_s is not None:
             clip_len = min(clip_len, max(64, int(round(max_dur_s * sample_rate))))
-        if choke is not None:
-            for j in range(idx + 1, len(hits)):
-                if hits[j][6] == choke and hits[j][0] > t_on:
-                    choke_i = int(round((hits[j][0] - t_on) * sample_rate))
-                    if choke_i < clip_len:
-                        clip_len = max(64, choke_i)
-                    break
+        choke_t = next_choke_time[idx]
+        if choke_t is not None:
+            choke_i = int(round((choke_t - t_on) * sample_rate))
+            if choke_i < clip_len:
+                clip_len = max(64, choke_i)
 
-        seg = clip[:, :clip_len].copy()
         if clip_len < clip.shape[1]:
+            seg = clip[:, :clip_len].copy()
             fade_n = min(int(0.008 * sample_rate), clip_len)
             if fade_n > 1:
                 seg[:, -fade_n:] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)
+        else:
+            seg = clip
 
         end_i = min(total_samples, start_i + seg.shape[1])
         n = end_i - start_i
