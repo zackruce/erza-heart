@@ -101,7 +101,7 @@ dependencies = [
 
 [[package]]
 name = "erza-compose"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "erza-heart",
  "midly",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "erza-ears"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "erza-heart",
  "ort",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "erza-heart"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rusqlite",
  "serde",

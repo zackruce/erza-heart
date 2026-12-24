@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | :--- | :---: |
-| `v2.1.x` (`main`) | Yes |
+| `v2.2.x` (`main`) | Yes |
 
 ## Security & Integrity Boundaries
 
