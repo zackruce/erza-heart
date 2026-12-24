@@ -6,314 +6,1109 @@
 <title>Erza Heart — Hand Moment Editor</title>
 <style>
   :root {
-    --bg: #121015;
-    --panel: #1b1821;
-    --panel-alt: #14111a;
-    --border: #2e2838;
-    --text: #ece7f4;
-    --muted: #9e93b0;
-    --accent: #e07a5f;
-    --gold: #e9c46a;
+    --bg: #171119;
+    --header-bg: #241d26;
+    --panel: #201922;
+    --panel-alt: #120c14;
+    --surface-high: #2f2830;
+    --surface-bright: #3e3740;
+    --border: #57423d;
+    --border-subtle: rgba(87, 66, 61, 0.55);
+    --text: #ebdfeb;
+    --muted: #ddc0ba;
+    --accent: #e36e55;
+    --accent-soft: #ffb4a4;
+    --gold: #e9c349;
+    --gold-bright: #ffe088;
     --ok: #52b788;
     --ok-bg: rgba(82, 183, 136, 0.12);
-    --warn: #e9c46a;
-    --warn-bg: rgba(233, 196, 106, 0.12);
-    --err: #f06565;
-    --err-bg: rgba(240, 101, 101, 0.13);
+    --warn: #e9c349;
+    --warn-bg: rgba(233, 195, 73, 0.12);
+    --err: #ffb4ab;
+    --err-strong: #f06565;
+    --err-bg: rgba(147, 0, 10, 0.34);
+    --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 24px;
-    background: var(--bg); color: var(--text);
-    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
     line-height: 1.45;
+    overflow-x: hidden;
   }
-  h1 { margin: 0 0 4px; font-size: 1.45rem; color: var(--gold); }
-  .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }
-  .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; max-width: 1320px; }
-  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  /* Top Header */
+  .app-header {
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border-subtle);
+    width: 100%;
+  }
+  .header-inner {
+    max-width: 1340px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .header-title h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: -0.015em;
+  }
+  .header-title .sub {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-top: 2px;
+  }
+  .autosave-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    padding: 5px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .autosave-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--gold);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .autosave-dot.warn { background: var(--err-strong); }
+
+  /* Workspace Grid */
+  .workspace {
+    max-width: 1340px;
+    margin: 0 auto;
+    padding: 18px 24px 32px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
   .card {
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    min-width: 0;
   }
-  label { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
+  .card-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .section-heading {
+    margin: 14px 0 6px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Form controls */
+  label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 10px;
+  }
   .inline-toggle {
-    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;
-    margin-top: 0; color: var(--text); font-size: 0.78rem; cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 0;
+    color: var(--text);
+    font-size: 0.76rem;
+    cursor: pointer;
   }
   .field-head {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 8px; margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
   }
   .field-head label { margin-top: 0; }
-  input[type="text"], input[type="number"], select, textarea {
-    width: 100%; margin-top: 4px; padding: 8px 10px;
-    background: #100e14; color: var(--text);
-    border: 1px solid var(--border); border-radius: 6px; font-size: 0.92rem;
+  .ts-step-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.74rem;
+    color: var(--gold);
+    font-family: var(--mono);
+  }
+  .ts-step-controls input[type="number"] {
+    width: 54px;
+    margin: 0;
+    padding: 2px 4px;
+    font-size: 0.74rem;
+    font-family: var(--mono);
+    color: var(--gold);
+    background: var(--header-bg);
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="file"],
+  select,
+  textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-top: 4px;
+    padding: 8px 10px;
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-family: var(--sans);
+  }
+  input[type="file"] {
+    padding: 6px 8px;
+    font-size: 0.8rem;
+  }
+  input.mono-input { font-family: var(--mono); }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
   input.invalid, select.invalid {
-    border-color: var(--err);
-    box-shadow: 0 0 0 1px rgba(240, 101, 101, 0.35);
+    border-color: var(--err-strong);
+    box-shadow: 0 0 0 1px rgba(240, 101, 101, 0.4);
   }
-  input.warn-input {
-    border-color: var(--warn);
+  input.warn-input { border-color: var(--warn); }
+  input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
   }
-  input:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+  .row3 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 1.1fr);
+    gap: 10px;
   }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-  @media (max-width: 640px) { .row, .row3 { grid-template-columns: 1fr; } }
-  .dials {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px;
-    margin-top: 10px; max-height: 320px; overflow-y: auto; padding-right: 4px;
+  .row > *, .row3 > * { min-width: 0; }
+
+  .slider-panel {
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 10px 12px 12px;
+    margin-top: 10px;
   }
-  .dial-item { display: flex; flex-direction: column; font-size: 0.82rem; }
-  .dial-head { display: flex; justify-content: space-between; }
-  .dial-head span:last-child { font-family: ui-monospace, Consolas, monospace; color: var(--gold); }
-  input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 4px; }
-  input[type="checkbox"] { accent-color: var(--accent); }
-  .btn-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  button {
-    background: var(--accent); color: #121015; font-weight: 600;
-    border: none; border-radius: 6px; padding: 9px 14px; cursor: pointer;
+  .slider-panel .row { gap: 12px; }
+  .slider-panel label { margin-top: 4px; }
+
+  fieldset.dials-fieldset {
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--panel-alt);
+    padding: 10px 12px 12px;
+    margin: 14px 0 0;
+    min-width: 0;
+  }
+  fieldset.dials-fieldset legend {
+    padding: 0 6px;
     font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text);
   }
-  button.secondary { background: #2c2536; color: var(--text); border: 1px solid var(--border); }
+  .dials {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    margin-top: 6px;
+    max-height: 310px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .dial-item {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8rem;
+    min-width: 0;
+  }
+  .dial-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .dial-head label {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .dial-item.active .dial-head label {
+    color: var(--accent-soft);
+    font-weight: 600;
+  }
+  .dial-val {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--gold);
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--gold);
+    margin-top: 4px;
+    cursor: pointer;
+  }
+  .dial-item.active input[type="range"] { accent-color: var(--accent); }
+  input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+
+  /* Buttons */
+  .btn-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    align-items: center;
+  }
+  .btn-bar.spread {
+    justify-content: space-between;
+  }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    background: var(--accent);
+    color: #160c0a;
+    font-weight: 600;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 13px;
+    cursor: pointer;
+    font-size: 0.83rem;
+    font-family: var(--sans);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: filter 0.12s ease, background-color 0.12s ease;
+  }
+  button.secondary {
+    background: var(--panel-alt);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border-color: transparent;
+  }
+  button.ghost:hover:not(:disabled) {
+    background: var(--surface-bright);
+    color: var(--text);
+  }
+  button.danger {
+    background: var(--err-bg);
+    color: var(--err);
+    border-color: rgba(240, 101, 101, 0.5);
+  }
   button:hover:not(:disabled) { filter: brightness(1.08); }
   button:disabled {
-    opacity: 0.45;
+    opacity: 0.42;
     cursor: not-allowed;
     filter: none;
   }
-  pre {
-    background: #0d0b10; border: 1px solid var(--border); border-radius: 6px;
-    padding: 12px; overflow-x: auto; font-size: 0.82rem; color: #dcd4ea;
-    white-space: pre-wrap; word-break: break-word; margin-top: 6px;
+  .mini-btn {
+    background: var(--header-bg);
+    color: var(--muted);
+    border: 1px solid var(--border-subtle);
+    padding: 3px 7px;
+    font-size: 0.74rem;
+    border-radius: 5px;
+    font-weight: 500;
   }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mini-btn:hover:not(:disabled) {
+    color: var(--text);
+    border-color: var(--accent);
+    filter: none;
+  }
+  .mini-btn.danger-mini:hover:not(:disabled) {
+    color: var(--err);
+    border-color: var(--err-strong);
+  }
+
+  /* Inline confirmation & undo toast */
+  .inline-confirm {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: var(--err-bg);
+    border: 1px solid rgba(240, 101, 101, 0.5);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: var(--err);
+  }
+  .inline-confirm.visible { display: flex; }
+
+  .undo-toast {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: var(--surface-high);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .undo-toast.visible { display: flex; }
+
+  /* Pills, status, banners */
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
   .pill {
-    display: inline-block; padding: 3px 9px; border-radius: 999px;
-    background: #272033; color: var(--gold); font-size: 0.78rem;
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--gold);
+    font-family: var(--mono);
+    font-size: 0.75rem;
   }
-  .pill.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(82, 183, 136, 0.35); }
-  .pill.err { background: var(--err-bg); color: var(--err); border: 1px solid rgba(240, 101, 101, 0.4); }
-  .pill.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(233, 196, 106, 0.35); }
-  .status { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
-  .hint { font-size: 0.76rem; color: var(--muted); margin-top: 3px; min-height: 1.1em; }
+  .pill.ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: rgba(82, 183, 136, 0.4);
+  }
+  .pill.err {
+    background: var(--err-bg);
+    color: var(--err);
+    border-color: rgba(240, 101, 101, 0.45);
+  }
+  .pill.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: rgba(233, 195, 73, 0.4);
+  }
+
+  .status {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 6px;
+    min-height: 1.2em;
+  }
+  .status.err { color: var(--err); font-weight: 500; }
+  .status.ok { color: var(--ok); }
+  .hint {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 3px;
+    min-height: 1.1em;
+  }
   .field-error {
-    font-size: 0.76rem; color: var(--err); margin-top: 3px; display: none;
+    font-size: 0.75rem;
+    color: var(--err);
+    margin-top: 3px;
+    display: none;
   }
   .field-error.visible { display: block; }
   .field-warn {
-    font-size: 0.76rem; color: var(--warn); margin-top: 3px; display: none;
+    font-size: 0.75rem;
+    color: var(--warn);
+    margin-top: 3px;
+    display: none;
   }
   .field-warn.visible { display: block; }
+
   .banner {
-    border-radius: 8px; padding: 10px 12px; margin-top: 10px;
-    font-size: 0.83rem; border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-top: 10px;
+    font-size: 0.81rem;
+    border: 1px solid var(--border);
   }
   .banner.ok {
-    background: var(--ok-bg); border-color: rgba(82, 183, 136, 0.4); color: #cdeee0;
+    background: var(--ok-bg);
+    border-color: rgba(82, 183, 136, 0.4);
+    color: #cdeee0;
   }
   .banner.err {
-    background: var(--err-bg); border-color: rgba(240, 101, 101, 0.5); color: #ffd4d4;
+    background: var(--err-bg);
+    border-color: rgba(240, 101, 101, 0.5);
+    color: #ffd4d4;
   }
   .banner.warn {
-    background: var(--warn-bg); border-color: rgba(233, 196, 106, 0.45); color: #f6e7bd;
+    background: var(--warn-bg);
+    border-color: rgba(233, 195, 73, 0.45);
+    color: #f6e7bd;
   }
-  .banner-title { font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .banner ul { margin: 6px 0 0 18px; padding: 0; }
+  .banner-title {
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .banner ul { margin: 5px 0 0 18px; padding: 0; }
   .banner li { margin: 2px 0; }
-  .tabs {
-    display: flex; gap: 6px; margin-top: 12px; align-items: center; justify-content: space-between;
+
+  /* Collapsible Live JSON Preview */
+  .preview-box {
+    margin-top: 12px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
   }
-  .tab-group { display: inline-flex; gap: 4px; background: #100e14; padding: 3px; border-radius: 7px; border: 1px solid var(--border); }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .preview-heading {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tab-group {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--header-bg);
+    padding: 3px;
+    border-radius: 7px;
+    border: 1px solid var(--border-subtle);
+  }
   .tab-btn {
-    background: transparent; color: var(--muted); padding: 5px 10px;
-    font-size: 0.78rem; font-weight: 600; border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    padding: 4px 9px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 5px;
   }
   .tab-btn.active {
-    background: #2c2536; color: var(--gold);
+    background: var(--surface-bright);
+    color: var(--gold);
+  }
+  pre {
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    font-size: 0.79rem;
+    font-family: var(--mono);
+    color: #e4d8ee;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+  }
+  .preview-box pre {
+    border: none;
+    border-radius: 0;
+    max-height: 220px;
+  }
+  .preview-body.collapsed { display: none; }
+
+  /* Queue List & Cards */
+  .queue-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .queue-header h3 {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--text);
   }
   .queue-list {
-    margin-top: 8px; display: flex; flex-direction: column; gap: 6px;
-    max-height: 240px; overflow-y: auto;
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
   }
   .queue-empty {
-    background: #0d0b10; border: 1px solid var(--border); border-radius: 6px;
-    padding: 12px; font-size: 0.82rem; color: var(--muted);
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 0.81rem;
+    color: var(--muted);
   }
   .queue-item {
-    background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px;
-    padding: 8px 10px; font-size: 0.8rem;
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+  }
+  .queue-item:hover { border-color: var(--muted); }
+  .queue-item.selected {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(233, 195, 73, 0.35);
+  }
+  .queue-item.editing {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(227, 110, 85, 0.4);
   }
   .queue-item.invalid {
-    border-color: rgba(240, 101, 101, 0.6);
-    background: rgba(240, 101, 101, 0.08);
+    border-color: rgba(240, 101, 101, 0.65);
+    background: rgba(147, 0, 10, 0.18);
   }
   .queue-item-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .queue-item-meta { font-family: ui-monospace, Consolas, monospace; color: var(--text); }
-  .queue-item-errs { color: var(--err); margin-top: 4px; font-size: 0.76rem; }
-  .queue-item-warns { color: var(--warn); margin-top: 4px; font-size: 0.76rem; }
-  .mini-btn {
-    background: transparent; color: var(--muted); border: 1px solid var(--border);
-    padding: 2px 7px; font-size: 0.74rem; border-radius: 4px;
+  .queue-item-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1 1 auto;
   }
-  .mini-btn:hover { color: var(--text); border-color: var(--accent); }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
+  .ts-badge {
+    background: var(--header-bg);
+    border: 1px solid var(--border-subtle);
+    color: var(--gold);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .queue-item-meta {
+    font-family: var(--mono);
+    color: var(--text);
+    font-size: 0.79rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .queue-item-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .queue-item-dials {
+    margin-top: 5px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .queue-item-dials .dial-num { color: var(--gold); }
+  .queue-item-errs { color: var(--err); margin-top: 4px; font-size: 0.75rem; }
+  .queue-item-warns { color: var(--warn); margin-top: 4px; font-size: 0.75rem; }
+  .raw-jsonl-wrap {
+    margin-top: 8px;
+  }
+  .raw-jsonl-wrap.hidden-drawer {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+
+  /* Trajectory & Timeline Preview Panel */
+  .trajectory-card {
+    margin-top: 18px;
+  }
+  .trajectory-svg-wrap {
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px;
+    margin-top: 10px;
+    width: 100%;
+    overflow: hidden;
+  }
+  #trajectorySvg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .trajectory-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+    font-size: 0.76rem;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    display: inline-block;
+  }
+  .feeling-bands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .feeling-band-chip {
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    font-family: var(--mono);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .feeling-band-chip.active {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .feeling-band-chip.flooded {
+    border-color: var(--err-strong);
+    background: var(--err-bg);
+    color: var(--err);
+  }
+  .trajectory-inspector {
+    margin-top: 10px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .trajectory-inspector strong { color: var(--text); }
+  .config-drawer {
+    margin-top: 10px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .config-drawer summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .config-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .config-grid > * { min-width: 0; }
+
+  .sr-only,
+  input[type="file"].sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Mobile Responsive Breakpoints */
+  @media (max-width: 640px) {
+    .header-inner {
+      padding: 12px 14px;
+    }
+    .header-title h1 {
+      font-size: 1.18rem;
+    }
+    .workspace {
+      padding: 12px 12px 24px;
+    }
+    .card {
+      padding: 14px;
+    }
+    .row,
+    .row3,
+    .dials,
+    .config-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .btn-bar,
+    .btn-bar.spread {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .btn-group {
+      width: 100%;
+    }
+    .btn-bar button {
+      justify-content: center;
+    }
+    .tabs {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .queue-item-head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .queue-item-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
   }
 </style>
 </head>
 <body>
-  <h1>Erza Heart — Hand Moment Editor</h1>
-  <div class="sub">Static client-side moment builder (no server). Load <code>signatures.json</code>, shape your appraisal, validate against <code>Moment::validate()</code>, and download inbox-ready JSON / JSONL.</div>
-
-  <div class="grid">
-    <div class="card">
-      <div class="row">
-        <div>
-          <label for="sigFile">Load signatures.json (auto-fetches if served, or pick file locally)</label>
-          <input id="sigFile" type="file" accept=".json" />
-        </div>
-        <div>
-          <label for="sigPicker">Signature Picker</label>
-          <select id="sigPicker"><option value="">— custom moment —</option></select>
-        </div>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-title">
+        <h1>Erza Heart — Hand Moment Editor</h1>
+        <div class="sub">Static offline moment &amp; song-queue builder (zero dependencies). Validates against <code>Moment::validate()</code> and simulates emotional trajectory locally.</div>
       </div>
-      <div id="sigStatus" class="status">Attempting to load ./crates/erza-heart/signatures.json ...</div>
-
-      <div class="row3">
-        <div>
-          <label for="stimulus">Stimulus ID *</label>
-          <input id="stimulus" type="text" placeholder="motif_return_changed" value="motif_return_changed" />
-          <div id="err-stimulus" class="field-error" role="alert"></div>
-        </div>
-        <div>
-          <label for="source">Source</label>
-          <select id="source">
-            <option value="hand">hand</option>
-            <option value="words">words</option>
-            <option value="zack">zack</option>
-            <option value="self">self</option>
-            <option value="ears">ears</option>
-          </select>
-          <div id="sourceHint" class="hint"></div>
-        </div>
-        <div>
-          <label for="ts">Timestamp (s, 0 = auto-stamp)</label>
-          <input id="ts" type="number" step="0.1" min="0" value="0" />
-          <div id="err-ts" class="field-error" role="alert"></div>
-        </div>
-      </div>
-
-      <label for="why">Why (one honest line — STIMULI.md rule) *</label>
-      <input id="why" type="text" placeholder="someone I know, walking past — older, marked" />
-      <div id="warn-why" class="field-warn"></div>
-
-      <div class="row">
-        <div>
-          <div class="field-head">
-            <label for="surprise">Surprise (0..1): <span id="surpriseVal">auto (ExpectModel v2)</span></label>
-            <label class="inline-toggle" for="surpriseAuto">
-              <input id="surpriseAuto" type="checkbox" checked />
-              Auto-infer
-            </label>
-          </div>
-          <input id="surprise" type="range" min="0" max="1" step="0.05" value="0.50" disabled />
-          <div id="err-surprise" class="field-error" role="alert"></div>
-        </div>
-        <div>
-          <div class="field-head">
-            <label for="novelty">Novelty (0..1): <span id="noveltyVal">omitted</span></label>
-            <label class="inline-toggle" for="noveltyEnabled">
-              <input id="noveltyEnabled" type="checkbox" />
-              Include novelty
-            </label>
-          </div>
-          <input id="novelty" type="range" min="0" max="1" step="0.05" value="0.50" disabled />
-          <div id="err-novelty" class="field-error" role="alert"></div>
-        </div>
-      </div>
-
-      <div class="row">
-        <div>
-          <label for="uncertainty">Uncertainty (0..1): <span id="uncertaintyVal">0.15</span></label>
-          <input id="uncertainty" type="range" min="0" max="1" step="0.05" value="0.15" />
-          <div id="err-uncertainty" class="field-error" role="alert"></div>
-        </div>
-        <div>
-          <label for="lastness">Lastness (&gt;=1.0): <span id="lastnessVal">1.00</span></label>
-          <input id="lastness" type="range" min="1" max="2" step="0.1" value="1.0" />
-          <div id="err-lastness" class="field-error" role="alert"></div>
-        </div>
-      </div>
-
-      <div class="row">
-        <div>
-          <label for="colour">Colour (optional synaesthesia)</label>
-          <input id="colour" type="text" placeholder="dusk-rose" />
-        </div>
-        <div>
-          <label for="texture">Texture (optional synaesthesia)</label>
-          <input id="texture" type="text" placeholder="worn velvet" />
-        </div>
-      </div>
-
-      <label>19 Canonical Dial Pushes (non-zero entries are emitted)</label>
-      <div id="err-dials" class="field-error" role="alert"></div>
-      <div id="dials" class="dials"></div>
-
-      <div class="btn-bar">
-        <button id="btnDownloadJson">Download inbox .json</button>
-        <button id="btnQueue" class="secondary">Add to Song Queue (JSONL)</button>
-        <button id="btnResetDials" class="secondary">Zero Dials</button>
+      <div id="autosaveStatus" class="autosave-pill" role="status" aria-live="polite">
+        <span id="autosaveDot" class="autosave-dot" aria-hidden="true"></span>
+        <span id="autosaveText">Draft autosaved</span>
       </div>
     </div>
+  </header>
 
-    <div class="card">
-      <div class="pills">
-        <span class="pill" id="validPill">Valid for inbox · 0 errors</span>
-        <span class="pill" id="strengthPill">strength: auto</span>
-        <span class="pill" id="dialCountPill">0 active dials</span>
-      </div>
+  <main class="workspace">
+    <div class="grid">
+      <!-- Left Card: Moment Authoring -->
+      <section class="card" aria-labelledby="authoringHeading">
+        <div class="card-title-row">
+          <h2 id="authoringHeading" class="card-title">Moment Authoring</h2>
+          <span id="editingBadge" class="pill warn" style="display: none;">Editing queue #1</span>
+        </div>
 
-      <div id="validationBanner" class="banner ok" role="status">
-        <div class="banner-title"><span id="validationTitle">Valid for inbox · 0 errors</span></div>
-        <ul id="validationList"></ul>
-      </div>
+        <div class="row">
+          <div>
+            <label for="sigFile">Load signatures.json (auto-fetches over HTTP, or pick file)</label>
+            <input id="sigFile" type="file" accept=".json" />
+          </div>
+          <div>
+            <label for="sigPicker">Signature Picker</label>
+            <select id="sigPicker"><option value="">— custom moment —</option></select>
+          </div>
+        </div>
+        <div id="sigStatus" class="status" role="status" aria-live="polite">Attempting to load ./crates/erza-heart/signatures.json ...</div>
 
-      <div id="backfillBanner" class="banner warn" style="display: none;">
-        <div class="banner-title"><span>Ingestion backfill notice (signatures::resolve)</span></div>
-        <ul id="backfillList"></ul>
-      </div>
+        <div class="row3">
+          <div>
+            <label for="stimulus">Stimulus ID *</label>
+            <input id="stimulus" class="mono-input" type="text" placeholder="motif_return_changed" value="motif_return_changed" />
+            <div id="err-stimulus" class="field-error" role="alert"></div>
+          </div>
+          <div>
+            <label for="source">Source</label>
+            <select id="source">
+              <option value="hand">hand</option>
+              <option value="words">words</option>
+              <option value="zack">zack</option>
+              <option value="self">self</option>
+              <option value="ears">ears</option>
+            </select>
+            <div id="sourceHint" class="hint"></div>
+          </div>
+          <div>
+            <div class="field-head">
+              <label for="ts">Timestamp (s)</label>
+              <span class="ts-step-controls">
+                <label class="inline-toggle" for="autoStepEnabled" style="color: var(--gold); font-size: 0.72rem;">
+                  <input id="autoStepEnabled" type="checkbox" checked />
+                  Auto +
+                </label>
+                <label for="autoStepSec" class="sr-only">Auto-step interval in seconds</label>
+                <input id="autoStepSec" type="number" min="0.05" max="600" step="0.1" value="2.0" aria-label="Auto-step interval in seconds" />s
+              </span>
+            </div>
+            <input id="ts" class="mono-input" type="number" step="0.1" min="0" value="0" />
+            <div id="err-ts" class="field-error" role="alert"></div>
+          </div>
+        </div>
 
-      <div class="tabs">
-        <label style="margin: 0;">Live Moment Preview</label>
-        <div class="tab-group" role="tablist">
-          <button id="tabExportJson" class="tab-btn active" type="button" role="tab" aria-selected="true">Export JSON</button>
-          <button id="tabResolvedJson" class="tab-btn" type="button" role="tab" aria-selected="false">Resolved at Ingest</button>
+        <label for="why">Why (one honest line — STIMULI.md rule) *</label>
+        <input id="why" type="text" placeholder="someone I know, walking past — older, marked" />
+        <div id="warn-why" class="field-warn"></div>
+
+        <div class="slider-panel">
+          <div class="row">
+            <div>
+              <div class="field-head" style="margin-top: 0;">
+                <label for="surprise">Surprise (0..1): <span id="surpriseVal">auto (ExpectModel v2)</span></label>
+                <label class="inline-toggle" for="surpriseAuto">
+                  <input id="surpriseAuto" type="checkbox" checked />
+                  Auto-infer
+                </label>
+              </div>
+              <input id="surprise" type="range" min="0" max="1" step="0.05" value="0.50" disabled />
+              <div id="err-surprise" class="field-error" role="alert"></div>
+            </div>
+            <div>
+              <div class="field-head" style="margin-top: 0;">
+                <label for="novelty">Novelty (0..1): <span id="noveltyVal">omitted</span></label>
+                <label class="inline-toggle" for="noveltyEnabled">
+                  <input id="noveltyEnabled" type="checkbox" />
+                  Include novelty
+                </label>
+              </div>
+              <input id="novelty" type="range" min="0" max="1" step="0.05" value="0.50" disabled />
+              <div id="err-novelty" class="field-error" role="alert"></div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top: 8px;">
+            <div>
+              <label for="uncertainty">Uncertainty (0..1): <span id="uncertaintyVal">0.15</span></label>
+              <input id="uncertainty" type="range" min="0" max="1" step="0.05" value="0.15" />
+              <div id="err-uncertainty" class="field-error" role="alert"></div>
+            </div>
+            <div>
+              <label for="lastness">Lastness (&gt;=1.0): <span id="lastnessVal">1.00</span></label>
+              <input id="lastness" type="range" min="1" max="2" step="0.1" value="1.0" />
+              <div id="err-lastness" class="field-error" role="alert"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="colour">Colour (optional synaesthesia)</label>
+            <input id="colour" type="text" placeholder="dusk-rose" />
+          </div>
+          <div>
+            <label for="texture">Texture (optional synaesthesia)</label>
+            <input id="texture" type="text" placeholder="worn velvet" />
+          </div>
+        </div>
+
+        <fieldset class="dials-fieldset">
+          <legend>19 Canonical Dial Pushes (non-zero entries are emitted)</legend>
+          <div id="err-dials" class="field-error" role="alert"></div>
+          <div id="dials" class="dials"></div>
+        </fieldset>
+
+        <div class="btn-bar spread">
+          <div class="btn-group">
+            <button id="btnDownloadJson" type="button">Download inbox .json</button>
+            <button id="btnQueue" class="secondary" type="button">Add to Song Queue (JSONL)</button>
+            <button id="btnUpdateQueueItem" class="secondary" type="button" style="display: none;">Save Queue Edit</button>
+            <button id="btnCancelEdit" class="ghost" type="button" style="display: none;">Cancel Edit</button>
+          </div>
+          <button id="btnResetDials" class="ghost" type="button">Zero Dials</button>
+        </div>
+
+        <div id="dialsUndoToast" class="undo-toast" role="status" aria-live="polite">
+          <span id="dialsUndoText">Dials reset to 0.00.</span>
+          <button id="btnUndoToast" class="mini-btn" type="button">Undo</button>
+        </div>
+      </section>
+
+      <!-- Right Card: Preview & Interactive Queue -->
+      <aside class="card" aria-labelledby="previewQueueHeading">
+        <div class="card-title-row">
+          <h2 id="previewQueueHeading" class="card-title">Preview &amp; Interactive Queue</h2>
+          <div class="pills">
+            <span class="pill" id="validPill">Valid for inbox · 0 errors</span>
+            <span class="pill" id="strengthPill">strength: auto</span>
+            <span class="pill" id="dialCountPill">0 active dials</span>
+          </div>
+        </div>
+
+        <div id="validationBanner" class="banner ok" role="status">
+          <div class="banner-title"><span id="validationTitle">Valid for inbox · 0 errors</span></div>
+          <ul id="validationList"></ul>
+        </div>
+
+        <div id="backfillBanner" class="banner warn" style="display: none;">
+          <div class="banner-title"><span>Ingestion backfill notice (signatures::resolve)</span></div>
+          <ul id="backfillList"></ul>
+        </div>
+
+        <div class="preview-box">
+          <div class="tabs">
+            <h3 class="preview-heading">Live Moment Preview</h3>
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <div class="tab-group" role="tablist" aria-label="Preview format">
+                <button id="tabExportJson" class="tab-btn active" type="button" role="tab" aria-selected="true">Export JSON</button>
+                <button id="tabResolvedJson" class="tab-btn" type="button" role="tab" aria-selected="false">Resolved at Ingest</button>
+              </div>
+              <button id="btnTogglePreview" class="mini-btn" type="button" aria-expanded="true" aria-controls="previewBody">Collapse</button>
+            </div>
+          </div>
+          <div id="previewBody" class="preview-body">
+            <pre id="preview"></pre>
+          </div>
+        </div>
+
+        <div class="queue-header">
+          <h3>Song / Batch Queue (<span id="queueCount">0</span> <span id="queueUnit">moments</span>)</h3>
+          <div class="btn-group">
+            <input id="jsonlImportFile" class="sr-only" type="file" accept=".jsonl,.json,.txt" aria-label="Import JSONL queue file" />
+            <button id="btnImportJsonl" class="mini-btn" type="button">Import .jsonl</button>
+            <button id="btnUndo" class="mini-btn" type="button" disabled>Undo</button>
+            <button id="btnRedo" class="mini-btn" type="button" disabled>Redo</button>
+          </div>
+        </div>
+        <div id="importStatus" class="status" role="status" aria-live="polite" style="display: none;"></div>
+
+        <div id="queuePacingWarn" class="banner warn" style="display: none;" role="status">
+          <div class="banner-title"><span id="queuePacingWarnText"></span></div>
+        </div>
+
+        <div id="queueBanner" class="banner err" style="display: none;" role="alert">
+          <div class="banner-title"><span id="queueBannerText"></span></div>
+        </div>
+
+        <div id="queueList" class="queue-list" aria-label="Queued song moments"></div>
+
+        <div id="rawJsonlWrap" class="raw-jsonl-wrap hidden-drawer">
+          <pre id="queuePreview"></pre>
+        </div>
+
+        <div id="clearConfirmBar" class="inline-confirm" role="alertdialog" aria-label="Confirm clear queue">
+          <span id="clearConfirmText">Clear all queued moments?</span>
+          <div class="btn-group">
+            <button id="btnConfirmClearQueue" class="mini-btn danger-mini" type="button">Confirm Clear</button>
+            <button id="btnCancelClearQueue" class="mini-btn" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <div class="btn-bar spread">
+          <div class="btn-group">
+            <button id="btnDownloadJsonl" type="button" disabled>Download Queue .jsonl</button>
+            <button id="btnClearQueue" class="ghost" type="button" disabled>Clear Queue</button>
+          </div>
+          <button id="btnToggleRawJsonl" class="mini-btn" type="button" aria-expanded="false" aria-controls="rawJsonlWrap">Show raw JSONL</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Full-Width Card: Offline Emotional Trajectory & Timeline Preview -->
+    <section id="trajectoryPanel" class="card trajectory-card" aria-labelledby="trajectoryHeading">
+      <div class="card-title-row">
+        <div>
+          <h2 id="trajectoryHeading" class="card-title">Emotional Trajectory &amp; Timeline Preview</h2>
+          <div class="hint" id="trajectoryConfigStatus" role="status" aria-live="polite">
+            Offline heart physics ready (compiled defaults; attempting optional read-only config fetch...)
+          </div>
+        </div>
+        <div class="pills">
+          <span class="pill" id="trajectoryPeakPill">peak: 0.35</span>
+          <span class="pill ok" id="trajectoryFloodBadge">flood: clear (on 0.92 / off 0.75)</span>
         </div>
       </div>
-      <pre id="preview"></pre>
 
-      <label>Song / Batch Queue (<span id="queueCount">0</span> moments)</label>
-      <div id="queueBanner" class="banner err" style="display: none;">
-        <div class="banner-title"><span id="queueBannerText"></span></div>
+      <div class="trajectory-svg-wrap">
+        <svg id="trajectorySvg" viewBox="0 0 680 220" role="img" aria-label="Emotional dial trajectory chart over queued song moments"></svg>
       </div>
-      <div id="queueList" class="queue-list"></div>
-      <pre id="queuePreview" class="sr-only"></pre>
-      <div class="btn-bar">
-        <button id="btnDownloadJsonl" disabled>Download Queue .jsonl</button>
-        <button id="btnClearQueue" class="secondary">Clear Queue</button>
+
+      <div id="trajectoryLegend" class="trajectory-legend" aria-label="Plotted dial legend"></div>
+      <div id="feelingBands" class="feeling-bands" aria-label="Predicted feeling bands per moment"></div>
+      <div id="trajectoryInspector" class="trajectory-inspector">
+        Queue one or more moments above to preview how Erza's emotional dials, predicted feeling bands, and flood hysteresis evolve over time. Click any timeline node to inspect and highlight its queue card.
       </div>
-    </div>
-  </div>
+
+      <details class="config-drawer">
+        <summary>Optional Simulation Config (read-only params.json / profiles.json / couplings.json for file://)</summary>
+        <div class="config-grid">
+          <div>
+            <label for="paramsFile">params.json</label>
+            <input id="paramsFile" type="file" accept=".json" />
+          </div>
+          <div>
+            <label for="profilesFile">profiles.json</label>
+            <input id="profilesFile" type="file" accept=".json" />
+          </div>
+          <div>
+            <label for="couplingsFile">couplings.json</label>
+            <input id="couplingsFile" type="file" accept=".json" />
+          </div>
+        </div>
+      </details>
+    </section>
+  </main>
 
 <script>
 const DIALS = [
@@ -321,54 +1116,388 @@ const DIALS = [
   "pull","heat","warmth","intimacy","drive","nostalgia","wonder",
   "disgust","cold","frustration","calm","fear"
 ];
+const DIAL_SET = new Set(DIALS);
+const DIAL_INDEX = Object.fromEntries(DIALS.map((d, i) => [d, i]));
+const EMOTIONAL_DIALS = [
+  "euphoria","bliss","ache","pull","heat","warmth","intimacy","drive",
+  "nostalgia","wonder","disgust","cold","frustration","calm","fear"
+];
+const STORAGE_KEY = "erza_hand_editor_state_v1";
+const MAX_HISTORY = 50;
+const SPARKLINE_PALETTE = ["#e9c349", "#e36e55", "#7ec8e3", "#c792ea", "#52b788"];
+
+// Compiled read-only defaults mirroring erza-heart-v2/crates/erza-heart/params.json & couplings.json
+const DEFAULT_PARAMS = {
+  baseline: {
+    valence: 0.1, arousal: 0.0, tension: 0.0, release: 0.0, euphoria: 0.0,
+    bliss: 0.0, ache: 0.0, pull: 0.0, heat: 0.0, warmth: 0.2, intimacy: 0.0,
+    drive: 0.3, nostalgia: 0.0, wonder: 0.0, disgust: 0.0, cold: 0.0,
+    frustration: 0.0, calm: 0.35, fear: 0.0
+  },
+  flood_on: 0.92,
+  flood_off: 0.75,
+  momentum_gain: 0.35,
+  momentum_tau_s: 300.0,
+  tonic_seep: 0.05,
+  tau_fast_s: {
+    ache: 1800, arousal: 90, bliss: 240, calm: 240, cold: 240, disgust: 900,
+    drive: 240, euphoria: 120, fear: 300, frustration: 600, heat: 600,
+    intimacy: 240, nostalgia: 1800, pull: 240, release: 150, tension: 150,
+    valence: 240, warmth: 240, wonder: 240
+  },
+  tau_slow_s: {
+    ache: 172800, arousal: 21600, bliss: 21600, calm: 21600, cold: 86400,
+    disgust: 172800, drive: 21600, euphoria: 21600, fear: 21600,
+    frustration: 21600, heat: 21600, intimacy: 86400, nostalgia: 259200,
+    pull: 21600, release: 21600, tension: 21600, valence: 21600,
+    warmth: 86400, wonder: 21600
+  }
+};
+
+const DEFAULT_COUPLINGS = {
+  max_spillover: 0.22,
+  edges: [
+    { from: "tension", to: "calm", weight: -0.20, threshold: 0.15 },
+    { from: "release", to: "tension", weight: -0.28, threshold: 0.15 },
+    { from: "release", to: "calm", weight: 0.16, threshold: 0.20 },
+    { from: "fear", to: "calm", weight: -0.25, threshold: 0.15 },
+    { from: "fear", to: "tension", weight: 0.18, threshold: 0.15 },
+    { from: "warmth", to: "cold", weight: -0.25, threshold: 0.15 },
+    { from: "cold", to: "warmth", weight: -0.25, threshold: 0.15 },
+    { from: "intimacy", to: "warmth", weight: 0.18, threshold: 0.15 },
+    { from: "ache", to: "nostalgia", weight: 0.14, threshold: 0.20 },
+    { from: "frustration", to: "calm", weight: -0.22, threshold: 0.15 },
+    { from: "disgust", to: "warmth", weight: -0.20, threshold: 0.15 },
+    { from: "euphoria", to: "valence", weight: 0.16, threshold: 0.20 },
+    { from: "bliss", to: "calm", weight: 0.16, threshold: 0.20 }
+  ]
+};
+
+const FALLBACK_PROFILES = [
+  { name: "serenity", pattern: { calm: 0.9, bliss: 0.55, valence: 0.45, warmth: 0.35 } },
+  { name: "joy", pattern: { valence: 0.8, euphoria: 0.7, arousal: 0.6, warmth: 0.5, calm: 0.3 } },
+  { name: "tenderness", pattern: { warmth: 0.85, intimacy: 0.8, valence: 0.55, calm: 0.5, pull: 0.4 } },
+  { name: "longing", pattern: { ache: 0.75, pull: 0.7, nostalgia: 0.5, heat: 0.35, tension: 0.35 } },
+  { name: "nostalgia", pattern: { nostalgia: 0.85, ache: 0.5, warmth: 0.35, pull: 0.3 } },
+  { name: "awe", pattern: { wonder: 0.9, valence: 0.5, arousal: 0.4, pull: 0.4 } },
+  { name: "tension", pattern: { tension: 0.85, arousal: 0.6, heat: 0.35, frustration: 0.35 } },
+  { name: "relief", pattern: { release: 0.85, calm: 0.55, valence: 0.45, warmth: 0.25 } },
+  { name: "dread", pattern: { fear: 0.85, tension: 0.7, arousal: 0.5, cold: 0.3 } },
+  { name: "frustration", pattern: { frustration: 0.85, tension: 0.6, heat: 0.5, drive: 0.35 } },
+  { name: "disgust", pattern: { disgust: 0.85, cold: 0.45, tension: 0.35, valence: -0.5 } }
+];
 
 let signatures = {};
+let simParams = cloneJson(DEFAULT_PARAMS);
+let simCouplings = cloneJson(DEFAULT_COUPLINGS);
+let simProfiles = compileProfiles(FALLBACK_PROFILES);
+const configSources = { params: "defaults", profiles: "defaults", couplings: "defaults" };
+
 let queue = [];
 let previewMode = "export"; // "export" | "resolved"
+let editingIndex = null;
+let selectedQueueIndex = null;
+let queueDirty = false;
+let undoStack = [];
+let redoStack = [];
+let lastTrajectory = { points: [], topDials: [], anyFlooded: false, peakValue: 0 };
+let isRestoring = false;
 
+function cloneJson(v) {
+  return JSON.parse(JSON.stringify(v));
+}
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function dialMin(idx) {
+  return idx === 0 ? -1.0 : 0.0;
+}
+
+// Build accessible 19 canonical dial controls
 const dialsRoot = document.getElementById("dials");
 const dialInputs = {};
 
 for (const name of DIALS) {
+  const inputId = `dial-${name}`;
   const wrap = document.createElement("div");
   wrap.className = "dial-item";
+
   const head = document.createElement("div");
   head.className = "dial-head";
-  const label = document.createElement("span");
-  label.textContent = name;
+
+  const lbl = document.createElement("label");
+  lbl.setAttribute("for", inputId);
+  lbl.textContent = name;
+
   const val = document.createElement("span");
+  val.className = "dial-val";
+  val.id = `dial-val-${name}`;
   val.textContent = "0.00";
-  head.append(label, val);
+  head.append(lbl, val);
 
   const range = document.createElement("input");
+  range.id = inputId;
   range.type = "range";
   range.min = "-1";
   range.max = "1";
   range.step = "0.05";
   range.value = "0";
+  range.setAttribute("aria-label", `${name} dial push`);
   range.addEventListener("input", () => {
-    val.textContent = Number(range.value).toFixed(2);
+    const num = Number(range.value);
+    val.textContent = num.toFixed(2);
+    wrap.classList.toggle("active", Math.abs(num) > 1e-9);
     render();
+    persistState();
   });
 
   wrap.append(head, range);
   dialsRoot.append(wrap);
-  dialInputs[name] = { range, val };
+  dialInputs[name] = { range, val, wrap };
 }
 
 function setDials(pushes) {
   for (const name of DIALS) {
-    const v = (pushes && typeof pushes[name] === "number") ? pushes[name] : 0;
+    const v = (pushes && typeof pushes[name] === "number" && Number.isFinite(pushes[name])) ? pushes[name] : 0;
     dialInputs[name].range.value = String(v);
     dialInputs[name].val.textContent = Number(v).toFixed(2);
+    dialInputs[name].wrap.classList.toggle("active", Math.abs(v) > 1e-9);
   }
+}
+
+function getFormSnapshot() {
+  const dials = {};
+  for (const name of DIALS) {
+    const v = Number(dialInputs[name].range.value);
+    if (Number.isFinite(v) && Math.abs(v) > 1e-9) {
+      dials[name] = Number(v.toFixed(2));
+    }
+  }
+  return {
+    sigPicker: document.getElementById("sigPicker").value,
+    stimulus: document.getElementById("stimulus").value,
+    source: document.getElementById("source").value,
+    ts: document.getElementById("ts").value,
+    autoStepEnabled: document.getElementById("autoStepEnabled").checked,
+    autoStepSec: document.getElementById("autoStepSec").value,
+    why: document.getElementById("why").value,
+    surpriseAuto: document.getElementById("surpriseAuto").checked,
+    surprise: document.getElementById("surprise").value,
+    noveltyEnabled: document.getElementById("noveltyEnabled").checked,
+    novelty: document.getElementById("novelty").value,
+    uncertainty: document.getElementById("uncertainty").value,
+    lastness: document.getElementById("lastness").value,
+    colour: document.getElementById("colour").value,
+    texture: document.getElementById("texture").value,
+    dials
+  };
+}
+
+function applyFormSnapshot(snap) {
+  if (!snap || typeof snap !== "object") return;
+  if (typeof snap.stimulus === "string") document.getElementById("stimulus").value = snap.stimulus;
+  if (typeof snap.source === "string") document.getElementById("source").value = snap.source;
+  if (snap.ts !== undefined) document.getElementById("ts").value = String(snap.ts);
+  if (typeof snap.autoStepEnabled === "boolean") document.getElementById("autoStepEnabled").checked = snap.autoStepEnabled;
+  if (snap.autoStepSec !== undefined) document.getElementById("autoStepSec").value = String(snap.autoStepSec);
+  if (typeof snap.why === "string") document.getElementById("why").value = snap.why;
+  if (typeof snap.surpriseAuto === "boolean") {
+    document.getElementById("surpriseAuto").checked = snap.surpriseAuto;
+    document.getElementById("surprise").disabled = snap.surpriseAuto;
+  }
+  if (snap.surprise !== undefined) document.getElementById("surprise").value = String(snap.surprise);
+  if (typeof snap.noveltyEnabled === "boolean") {
+    document.getElementById("noveltyEnabled").checked = snap.noveltyEnabled;
+    document.getElementById("novelty").disabled = !snap.noveltyEnabled;
+  }
+  if (snap.novelty !== undefined) document.getElementById("novelty").value = String(snap.novelty);
+  if (snap.uncertainty !== undefined) document.getElementById("uncertainty").value = String(snap.uncertainty);
+  if (snap.lastness !== undefined) document.getElementById("lastness").value = String(snap.lastness);
+  if (typeof snap.colour === "string") document.getElementById("colour").value = snap.colour;
+  if (typeof snap.texture === "string") document.getElementById("texture").value = snap.texture;
+  if (snap.dials && typeof snap.dials === "object") setDials(snap.dials);
+  if (typeof snap.sigPicker === "string" && signatures[snap.sigPicker]) {
+    document.getElementById("sigPicker").value = snap.sigPicker;
+  }
+}
+
+function captureHistorySnapshot() {
+  return {
+    form: getFormSnapshot(),
+    queue: cloneJson(queue),
+    editingIndex
+  };
+}
+
+function pushUndoSnapshot() {
+  undoStack.push(captureHistorySnapshot());
+  if (undoStack.length > MAX_HISTORY) undoStack.shift();
+  redoStack = [];
+  updateUndoRedoButtons();
+}
+
+function updateUndoRedoButtons() {
+  document.getElementById("btnUndo").disabled = undoStack.length === 0;
+  document.getElementById("btnRedo").disabled = redoStack.length === 0;
+}
+
+function showUndoToast(message) {
+  const toast = document.getElementById("dialsUndoToast");
+  document.getElementById("dialsUndoText").textContent = message;
+  toast.classList.add("visible");
+}
+
+function hideUndoToast() {
+  document.getElementById("dialsUndoToast").classList.remove("visible");
+}
+
+function performUndo() {
+  if (!undoStack.length) return false;
+  redoStack.push(captureHistorySnapshot());
+  if (redoStack.length > MAX_HISTORY) redoStack.shift();
+  const prev = undoStack.pop();
+  isRestoring = true;
+  applyFormSnapshot(prev.form);
+  queue = Array.isArray(prev.queue) ? prev.queue : [];
+  editingIndex = prev.editingIndex;
+  isRestoring = false;
+  queueDirty = queue.length > 0;
+  hideClearConfirm();
+  hideUndoToast();
+  syncEditingUi();
+  updateSourceHint();
+  updateUndoRedoButtons();
+  render();
+  renderQueue();
+  persistState();
+  return true;
+}
+
+function performRedo() {
+  if (!redoStack.length) return false;
+  undoStack.push(captureHistorySnapshot());
+  if (undoStack.length > MAX_HISTORY) undoStack.shift();
+  const next = redoStack.pop();
+  isRestoring = true;
+  applyFormSnapshot(next.form);
+  queue = Array.isArray(next.queue) ? next.queue : [];
+  editingIndex = next.editingIndex;
+  isRestoring = false;
+  queueDirty = queue.length > 0;
+  hideClearConfirm();
+  hideUndoToast();
+  syncEditingUi();
+  updateSourceHint();
+  updateUndoRedoButtons();
+  render();
+  renderQueue();
+  persistState();
+  return true;
+}
+
+function setAutosaveIndicator(text, isWarn) {
+  document.getElementById("autosaveText").textContent = text;
+  document.getElementById("autosaveDot").classList.toggle("warn", Boolean(isWarn));
+}
+
+function persistState() {
+  if (isRestoring) return;
+  try {
+    const payload = {
+      version: 1,
+      form: getFormSnapshot(),
+      queue
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    setAutosaveIndicator("Draft autosaved", false);
+  } catch (_) {
+    setAutosaveIndicator("Storage unavailable", true);
+  }
+}
+
+function restorePersistedState() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+    isRestoring = true;
+    if (parsed.form && typeof parsed.form === "object") {
+      applyFormSnapshot(parsed.form);
+    }
+    if (Array.isArray(parsed.queue)) {
+      queue = parsed.queue.filter(item => item && typeof item === "object" && !Array.isArray(item));
+      queueDirty = queue.length > 0;
+    }
+    isRestoring = false;
+    setAutosaveIndicator("Restored from autosave", false);
+  } catch (_) {
+    isRestoring = false;
+    setAutosaveIndicator("Storage unavailable", true);
+  }
+}
+
+// Strict schema validator for signatures.json uploads
+function validateSignaturesPayload(parsed) {
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { valid: false, error: "Invalid signatures JSON: expected a plain object mapping stimulus IDs to signature objects." };
+  }
+  const entries = Object.entries(parsed);
+  if (entries.length === 0) {
+    return { valid: false, error: "Invalid signatures JSON: object must contain at least one signature entry." };
+  }
+  for (const [id, entry] of entries) {
+    if (typeof id !== "string" || id.trim() === "") {
+      return { valid: false, error: "Invalid signatures JSON: signature keys must be non-empty strings." };
+    }
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      return { valid: false, error: `Invalid signature '${id}': expected a plain object.` };
+    }
+    if (entry.pushes !== undefined) {
+      if (entry.pushes === null || typeof entry.pushes !== "object" || Array.isArray(entry.pushes)) {
+        return { valid: false, error: `Invalid signature '${id}': 'pushes' must be a plain object.` };
+      }
+      for (const [dial, val] of Object.entries(entry.pushes)) {
+        if (!DIAL_SET.has(dial)) {
+          return { valid: false, error: `Invalid signature '${id}': unknown dial '${dial}' in pushes.` };
+        }
+        if (typeof val !== "number" || !Number.isFinite(val) || val < -1.0 || val > 1.0) {
+          return { valid: false, error: `Invalid signature '${id}': push '${dial}' must be a finite number in -1..1.` };
+        }
+      }
+    }
+    if (entry.uncertainty !== undefined) {
+      if (typeof entry.uncertainty !== "number" || !Number.isFinite(entry.uncertainty) || entry.uncertainty < 0 || entry.uncertainty > 1) {
+        return { valid: false, error: `Invalid signature '${id}': 'uncertainty' must be a number in 0..1.` };
+      }
+    }
+    for (const strKey of ["why", "source", "colour", "texture"]) {
+      if (entry[strKey] !== undefined && typeof entry[strKey] !== "string") {
+        return { valid: false, error: `Invalid signature '${id}': '${strKey}' must be a string.` };
+      }
+    }
+  }
+  return { valid: true, error: null };
+}
+
+function setSigStatus(message, tone) {
+  const el = document.getElementById("sigStatus");
+  el.textContent = message;
+  el.className = "status" + (tone ? ` ${tone}` : "");
 }
 
 function populatePicker(sigs, originLabel) {
   signatures = sigs || {};
   const picker = document.getElementById("sigPicker");
   const prev = picker.value;
-  picker.innerHTML = '<option value="">— custom moment —</option>';
+  picker.textContent = "";
+  const defaultOpt = document.createElement("option");
+  defaultOpt.value = "";
+  defaultOpt.textContent = "— custom moment —";
+  picker.append(defaultOpt);
+
   Object.keys(signatures).sort().forEach(id => {
     const opt = document.createElement("option");
     opt.value = id;
@@ -376,8 +1505,7 @@ function populatePicker(sigs, originLabel) {
     picker.append(opt);
   });
   if (prev && signatures[prev]) picker.value = prev;
-  document.getElementById("sigStatus").textContent =
-    `Loaded ${Object.keys(signatures).length} signatures from ${originLabel}.`;
+  setSigStatus(`Loaded ${Object.keys(signatures).length} signatures from ${originLabel}.`, "ok");
 }
 
 function updateSourceHint() {
@@ -402,6 +1530,7 @@ document.getElementById("sigPicker").addEventListener("change", (e) => {
   if (!id || !signatures[id]) {
     updateSourceHint();
     render();
+    persistState();
     return;
   }
   const s = signatures[id];
@@ -416,6 +1545,7 @@ document.getElementById("sigPicker").addEventListener("change", (e) => {
   setDials(s.pushes || {});
   updateSourceHint();
   render();
+  persistState();
 });
 
 document.getElementById("sigFile").addEventListener("change", async (e) => {
@@ -423,12 +1553,20 @@ document.getElementById("sigFile").addEventListener("change", async (e) => {
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
+    const check = validateSignaturesPayload(parsed);
+    if (!check.valid) {
+      setSigStatus(check.error, "err");
+      e.target.value = "";
+      return;
+    }
     populatePicker(parsed, file.name);
     updateSourceHint();
     render();
     renderQueue();
+    persistState();
   } catch (err) {
-    document.getElementById("sigStatus").textContent = `Parse error: ${err}`;
+    setSigStatus(`Parse error in ${file.name}: ${err.message || err}`, "err");
+    e.target.value = "";
   }
 });
 
@@ -436,19 +1574,26 @@ document.getElementById("surpriseAuto").addEventListener("change", () => {
   const auto = document.getElementById("surpriseAuto").checked;
   document.getElementById("surprise").disabled = auto;
   render();
+  persistState();
 });
 
 document.getElementById("noveltyEnabled").addEventListener("change", () => {
   const enabled = document.getElementById("noveltyEnabled").checked;
   document.getElementById("novelty").disabled = !enabled;
   render();
+  persistState();
 });
 
-["stimulus","source","ts","why","surprise","novelty","uncertainty","lastness","colour","texture"]
+["stimulus","source","ts","why","surprise","novelty","uncertainty","lastness","colour","texture","autoStepSec"]
   .forEach(id => document.getElementById(id).addEventListener("input", () => {
     if (id === "source" || id === "stimulus") updateSourceHint();
     render();
+    persistState();
   }));
+
+document.getElementById("autoStepEnabled").addEventListener("change", () => {
+  persistState();
+});
 
 document.getElementById("tabExportJson").addEventListener("click", () => {
   previewMode = "export";
@@ -466,6 +1611,22 @@ document.getElementById("tabResolvedJson").addEventListener("click", () => {
   document.getElementById("tabExportJson").classList.remove("active");
   document.getElementById("tabExportJson").setAttribute("aria-selected", "false");
   render();
+});
+
+document.getElementById("btnTogglePreview").addEventListener("click", () => {
+  const body = document.getElementById("previewBody");
+  const btn = document.getElementById("btnTogglePreview");
+  const collapsed = body.classList.toggle("collapsed");
+  btn.textContent = collapsed ? "Expand" : "Collapse";
+  btn.setAttribute("aria-expanded", String(!collapsed));
+});
+
+document.getElementById("btnToggleRawJsonl").addEventListener("click", () => {
+  const wrap = document.getElementById("rawJsonlWrap");
+  const btn = document.getElementById("btnToggleRawJsonl");
+  const hidden = wrap.classList.toggle("hidden-drawer");
+  btn.textContent = hidden ? "Show raw JSONL" : "Hide raw JSONL";
+  btn.setAttribute("aria-expanded", String(!hidden));
 });
 
 function parseNumericInput(el, defaultIfEmpty) {
@@ -531,8 +1692,6 @@ function buildMoment() {
 
 /**
  * Mirrors erza-heart-v2/crates/erza-heart/src/signatures.rs::resolve().
- * Returns { resolved, backfills } where backfills describes each field
- * that signatures::resolve() will populate at ingest time.
  */
 function resolveForIngest(m, sigs) {
   const resolved = {
@@ -575,7 +1734,6 @@ function resolveForIngest(m, sigs) {
 
 /**
  * Mirrors erza-heart-v2/crates/erza-heart/src/moment.rs::Moment::validate()
- * plus STIMULI.md non-blocking appraisal warning and post-resolve safety checks.
  */
 function validateMoment(m, sigs) {
   const errors = [];
@@ -698,13 +1856,13 @@ function render() {
   const banner = document.getElementById("validationBanner");
   const bannerTitle = document.getElementById("validationTitle");
   const bannerList = document.getElementById("validationList");
-  bannerList.innerHTML = "";
+  bannerList.textContent = "";
 
   if (v.valid) {
     const warnSuffix = (v.warnings.length + v.backfills.length) > 0
       ? ` · ${v.warnings.length + v.backfills.length} notice(s)`
       : "";
-    validPill.textContent = `Valid for inbox · 0 errors`;
+    validPill.textContent = "Valid for inbox · 0 errors";
     validPill.className = "pill ok";
     banner.className = "banner ok";
     bannerTitle.textContent = `Valid for inbox · 0 errors${warnSuffix}`;
@@ -723,7 +1881,7 @@ function render() {
 
   const backfillBanner = document.getElementById("backfillBanner");
   const backfillList = document.getElementById("backfillList");
-  backfillList.innerHTML = "";
+  backfillList.textContent = "";
   if (v.backfills.length > 0) {
     backfillBanner.style.display = "block";
     for (const bf of v.backfills) {
@@ -735,11 +1893,11 @@ function render() {
     backfillBanner.style.display = "none";
   }
 
-  const uClamped = Number.isFinite(m.uncertainty) ? Math.min(1, Math.max(0, m.uncertainty)) : 1;
+  const uClamped = Number.isFinite(m.uncertainty) ? clamp(m.uncertainty, 0, 1) : 1;
   if (m.surprise === undefined) {
     document.getElementById("strengthPill").textContent = "strength: auto (ExpectModel v2)";
   } else {
-    const sClamped = Number.isFinite(m.surprise) ? Math.min(1, Math.max(0, m.surprise)) : 0;
+    const sClamped = Number.isFinite(m.surprise) ? clamp(m.surprise, 0, 1) : 0;
     const strength = (0.5 + sClamped) * (1.0 - 0.7 * uClamped);
     document.getElementById("strengthPill").textContent = `strength: ${strength.toFixed(2)}`;
   }
@@ -753,6 +1911,7 @@ function render() {
 
   document.getElementById("btnDownloadJson").disabled = !v.valid;
   document.getElementById("btnQueue").disabled = !v.valid;
+  document.getElementById("btnUpdateQueueItem").disabled = !v.valid;
 }
 
 function downloadText(filename, text) {
@@ -762,6 +1921,71 @@ function downloadText(filename, text) {
   a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 500);
+}
+
+function loadMomentIntoEditor(m, idx) {
+  editingIndex = idx;
+  selectedQueueIndex = idx;
+  document.getElementById("stimulus").value = m.stimulus || "";
+  document.getElementById("source").value = m.source || "hand";
+  document.getElementById("ts").value = String(typeof m.ts === "number" ? m.ts : 0);
+  document.getElementById("why").value = m.why || "";
+  if (m.surprise === undefined) {
+    document.getElementById("surpriseAuto").checked = true;
+    document.getElementById("surprise").disabled = true;
+  } else {
+    document.getElementById("surpriseAuto").checked = false;
+    document.getElementById("surprise").disabled = false;
+    document.getElementById("surprise").value = String(m.surprise);
+  }
+  if (m.novelty === undefined) {
+    document.getElementById("noveltyEnabled").checked = false;
+    document.getElementById("novelty").disabled = true;
+  } else {
+    document.getElementById("noveltyEnabled").checked = true;
+    document.getElementById("novelty").disabled = false;
+    document.getElementById("novelty").value = String(m.novelty);
+  }
+  document.getElementById("uncertainty").value = String(typeof m.uncertainty === "number" ? m.uncertainty : 0.15);
+  document.getElementById("lastness").value = String(typeof m.lastness === "number" ? m.lastness : 1.0);
+  document.getElementById("colour").value = m.colour || "";
+  document.getElementById("texture").value = m.texture || "";
+  setDials(m.pushes || {});
+  document.getElementById("sigPicker").value = signatures[m.stimulus] ? m.stimulus : "";
+  syncEditingUi();
+  updateSourceHint();
+  render();
+  renderQueue();
+  persistState();
+}
+
+function syncEditingUi() {
+  const badge = document.getElementById("editingBadge");
+  const saveBtn = document.getElementById("btnUpdateQueueItem");
+  const cancelBtn = document.getElementById("btnCancelEdit");
+  if (editingIndex !== null && editingIndex >= 0 && editingIndex < queue.length) {
+    badge.style.display = "inline-block";
+    badge.textContent = `Editing queue #${editingIndex + 1}`;
+    saveBtn.style.display = "inline-flex";
+    cancelBtn.style.display = "inline-flex";
+  } else {
+    editingIndex = null;
+    badge.style.display = "none";
+    saveBtn.style.display = "none";
+    cancelBtn.style.display = "none";
+  }
+}
+
+function hideClearConfirm() {
+  document.getElementById("clearConfirmBar").classList.remove("visible");
+}
+
+function autoAdvanceTimestamp(appendedTs) {
+  if (!document.getElementById("autoStepEnabled").checked) return;
+  const rawStep = Number(document.getElementById("autoStepSec").value);
+  const step = (Number.isFinite(rawStep) && rawStep >= 0.01) ? rawStep : 2.0;
+  const nextTs = Number((appendedTs + step).toFixed(2));
+  document.getElementById("ts").value = String(nextTs);
 }
 
 document.getElementById("btnDownloadJson").addEventListener("click", () => {
@@ -776,14 +2000,66 @@ document.getElementById("btnQueue").addEventListener("click", () => {
   const m = buildMoment();
   const v = validateMoment(m, signatures);
   if (!v.valid) return;
+  pushUndoSnapshot();
   queue.push(m);
+  selectedQueueIndex = queue.length - 1;
+  queueDirty = true;
+  autoAdvanceTimestamp(m.ts);
+  hideClearConfirm();
+  hideUndoToast();
+  render();
+  renderQueue();
+  persistState();
+});
+
+document.getElementById("btnUpdateQueueItem").addEventListener("click", () => {
+  if (editingIndex === null || editingIndex < 0 || editingIndex >= queue.length) return;
+  const m = buildMoment();
+  const v = validateMoment(m, signatures);
+  if (!v.valid) return;
+  pushUndoSnapshot();
+  queue[editingIndex] = m;
+  selectedQueueIndex = editingIndex;
+  editingIndex = null;
+  queueDirty = true;
+  syncEditingUi();
+  render();
+  renderQueue();
+  persistState();
+});
+
+document.getElementById("btnCancelEdit").addEventListener("click", () => {
+  editingIndex = null;
+  syncEditingUi();
   renderQueue();
 });
 
 document.getElementById("btnClearQueue").addEventListener("click", () => {
-  queue = [];
-  renderQueue();
+  if (!queue.length) return;
+  document.getElementById("clearConfirmText").textContent =
+    `Clear all ${queue.length} queued moment${queue.length === 1 ? "" : "s"}?`;
+  document.getElementById("clearConfirmBar").classList.add("visible");
 });
+
+document.getElementById("btnConfirmClearQueue").addEventListener("click", () => {
+  if (!queue.length) {
+    hideClearConfirm();
+    return;
+  }
+  const clearedCount = queue.length;
+  pushUndoSnapshot();
+  queue = [];
+  editingIndex = null;
+  selectedQueueIndex = null;
+  queueDirty = false;
+  hideClearConfirm();
+  syncEditingUi();
+  renderQueue();
+  persistState();
+  showUndoToast(`Cleared ${clearedCount} queued moment${clearedCount === 1 ? "" : "s"}.`);
+});
+
+document.getElementById("btnCancelClearQueue").addEventListener("click", hideClearConfirm);
 
 document.getElementById("btnDownloadJsonl").addEventListener("click", () => {
   if (!queue.length) return;
@@ -791,62 +2067,258 @@ document.getElementById("btnDownloadJsonl").addEventListener("click", () => {
   if (!allValid) return;
   const text = queue.map(m => JSON.stringify(m)).join("\n") + "\n";
   downloadText(`moments_${Date.now()}.jsonl`, text);
+  queueDirty = false;
 });
 
 document.getElementById("btnResetDials").addEventListener("click", () => {
+  pushUndoSnapshot();
   setDials({});
   render();
+  persistState();
+  showUndoToast("All 19 dials reset to 0.00.");
 });
+
+document.getElementById("btnUndo").addEventListener("click", performUndo);
+document.getElementById("btnRedo").addEventListener("click", performRedo);
+document.getElementById("btnUndoToast").addEventListener("click", performUndo);
+
+document.getElementById("btnImportJsonl").addEventListener("click", () => {
+  document.getElementById("jsonlImportFile").click();
+});
+
+document.getElementById("jsonlImportFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("importStatus");
+  try {
+    const raw = await file.text();
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (!lines.length) {
+      statusEl.textContent = `Import failed: ${file.name} is empty.`;
+      statusEl.className = "status err";
+      statusEl.style.display = "block";
+      e.target.value = "";
+      return;
+    }
+    const imported = [];
+    for (let i = 0; i < lines.length; i++) {
+      let obj;
+      try {
+        obj = JSON.parse(lines[i]);
+      } catch (parseErr) {
+        throw new Error(`Line ${i + 1} is not valid JSON (${parseErr.message})`);
+      }
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        throw new Error(`Line ${i + 1} must be a JSON object`);
+      }
+      imported.push(obj);
+    }
+    pushUndoSnapshot();
+    queue = queue.concat(imported);
+    selectedQueueIndex = queue.length - 1;
+    queueDirty = true;
+    statusEl.textContent = `Imported ${imported.length} moment${imported.length === 1 ? "" : "s"} from ${file.name}.`;
+    statusEl.className = "status ok";
+    statusEl.style.display = "block";
+    renderQueue();
+    persistState();
+  } catch (err) {
+    statusEl.textContent = `Import error: ${err.message || err}`;
+    statusEl.className = "status err";
+    statusEl.style.display = "block";
+  }
+  e.target.value = "";
+});
+
+window.addEventListener("beforeunload", (e) => {
+  if (queue.length > 0 && queueDirty) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
+// Check queue timestamp pacing (erza-heart skips tick() when gap < 0.01s or all-zero batch)
+function checkQueuePacing(items) {
+  if (items.length < 2) return null;
+  const allZero = items.every(m => Number(m.ts) === 0);
+  if (allZero) {
+    return "Pacing warning: all queued timestamps are 0.0s — erza-heart will collapse decay (gap < 0.01s). Use Auto-step or edit timestamps.";
+  }
+  let nonIncreasing = 0;
+  for (let i = 1; i < items.length; i++) {
+    const prev = Number(items[i - 1].ts);
+    const curr = Number(items[i].ts);
+    if (!Number.isFinite(prev) || !Number.isFinite(curr) || (curr - prev) < 0.01) {
+      nonIncreasing += 1;
+    }
+  }
+  if (nonIncreasing > 0) {
+    return `Pacing warning: ${nonIncreasing} transition${nonIncreasing === 1 ? "" : "s"} have non-increasing timestamps or gap < 0.01s (erza-heart skips decay tick).`;
+  }
+  return null;
+}
 
 function renderQueue() {
   document.getElementById("queueCount").textContent = String(queue.length);
+  document.getElementById("queueUnit").textContent = queue.length === 1 ? "moment" : "moments";
   const queueList = document.getElementById("queueList");
   const queueBanner = document.getElementById("queueBanner");
   const queueBannerText = document.getElementById("queueBannerText");
+  const pacingWarn = document.getElementById("queuePacingWarn");
+  const pacingWarnText = document.getElementById("queuePacingWarnText");
   const btnJsonl = document.getElementById("btnDownloadJsonl");
+  const btnClear = document.getElementById("btnClearQueue");
 
   document.getElementById("queuePreview").textContent = queue.length
     ? queue.map(m => JSON.stringify(m)).join("\n")
     : '(empty — click "Add to Song Queue" to build a multi-moment .jsonl file)';
 
-  queueList.innerHTML = "";
+  queueList.textContent = "";
   if (!queue.length) {
     const empty = document.createElement("div");
     empty.className = "queue-empty";
     empty.textContent = '(empty — click "Add to Song Queue" to build a multi-moment .jsonl file)';
     queueList.append(empty);
     queueBanner.style.display = "none";
+    pacingWarn.style.display = "none";
     btnJsonl.disabled = true;
+    btnClear.disabled = true;
+    hideClearConfirm();
+    renderTrajectory();
     return;
   }
 
+  btnClear.disabled = false;
   let invalidCount = 0;
+
   queue.forEach((m, idx) => {
     const v = validateMoment(m, signatures);
     if (!v.valid) invalidCount += 1;
 
     const item = document.createElement("div");
-    item.className = "queue-item" + (v.valid ? "" : " invalid");
+    item.className = "queue-item"
+      + (v.valid ? "" : " invalid")
+      + (selectedQueueIndex === idx ? " selected" : "")
+      + (editingIndex === idx ? " editing" : "");
+    item.dataset.queueIdx = String(idx);
+    item.addEventListener("click", (ev) => {
+      if (ev.target.closest("button")) return;
+      selectedQueueIndex = idx;
+      renderQueue();
+    });
 
     const head = document.createElement("div");
     head.className = "queue-item-head";
 
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "queue-item-title";
+
+    const tsBadge = document.createElement("span");
+    tsBadge.className = "ts-badge";
+    const tsNum = Number(m.ts);
+    tsBadge.textContent = Number.isFinite(tsNum) ? `${tsNum.toFixed(1)}s` : `${m.ts}s`;
+
     const meta = document.createElement("span");
     meta.className = "queue-item-meta";
     const badge = v.valid ? "OK" : "INVALID";
-    meta.textContent = `#${idx + 1} [${badge}] ${m.stimulus || "(empty)"} · src=${m.source} · ts=${m.ts} · u=${Number(m.uncertainty).toFixed(2)}`;
+    const uNum = Number(m.uncertainty);
+    meta.textContent = `#${idx + 1} [${badge}] ${m.stimulus || "(empty)"} · ${m.source || "?"} · u=${Number.isFinite(uNum) ? uNum.toFixed(2) : "?"}`;
 
-    const rm = document.createElement("button");
-    rm.type = "button";
-    rm.className = "mini-btn";
-    rm.textContent = "Remove";
-    rm.addEventListener("click", () => {
-      queue.splice(idx, 1);
+    titleWrap.append(tsBadge, meta);
+
+    const actions = document.createElement("div");
+    actions.className = "queue-item-actions";
+
+    const btnEdit = document.createElement("button");
+    btnEdit.type = "button";
+    btnEdit.className = "mini-btn queue-edit-btn";
+    btnEdit.textContent = "Edit";
+    btnEdit.setAttribute("aria-label", `Edit moment ${idx + 1}`);
+    btnEdit.addEventListener("click", () => loadMomentIntoEditor(m, idx));
+
+    const btnUp = document.createElement("button");
+    btnUp.type = "button";
+    btnUp.className = "mini-btn queue-up-btn";
+    btnUp.textContent = "↑";
+    btnUp.disabled = idx === 0;
+    btnUp.setAttribute("aria-label", `Move moment ${idx + 1} up`);
+    btnUp.addEventListener("click", () => {
+      if (idx === 0) return;
+      pushUndoSnapshot();
+      const tmp = queue[idx - 1];
+      queue[idx - 1] = queue[idx];
+      queue[idx] = tmp;
+      if (selectedQueueIndex === idx) selectedQueueIndex = idx - 1;
+      else if (selectedQueueIndex === idx - 1) selectedQueueIndex = idx;
+      if (editingIndex === idx) editingIndex = idx - 1;
+      else if (editingIndex === idx - 1) editingIndex = idx;
+      queueDirty = true;
+      syncEditingUi();
       renderQueue();
+      persistState();
     });
 
-    head.append(meta, rm);
+    const btnDown = document.createElement("button");
+    btnDown.type = "button";
+    btnDown.className = "mini-btn queue-down-btn";
+    btnDown.textContent = "↓";
+    btnDown.disabled = idx === queue.length - 1;
+    btnDown.setAttribute("aria-label", `Move moment ${idx + 1} down`);
+    btnDown.addEventListener("click", () => {
+      if (idx >= queue.length - 1) return;
+      pushUndoSnapshot();
+      const tmp = queue[idx + 1];
+      queue[idx + 1] = queue[idx];
+      queue[idx] = tmp;
+      if (selectedQueueIndex === idx) selectedQueueIndex = idx + 1;
+      else if (selectedQueueIndex === idx + 1) selectedQueueIndex = idx;
+      if (editingIndex === idx) editingIndex = idx + 1;
+      else if (editingIndex === idx + 1) editingIndex = idx;
+      queueDirty = true;
+      syncEditingUi();
+      renderQueue();
+      persistState();
+    });
+
+    const btnRm = document.createElement("button");
+    btnRm.type = "button";
+    btnRm.className = "mini-btn danger-mini queue-del-btn";
+    btnRm.textContent = "Remove";
+    btnRm.setAttribute("aria-label", `Remove moment ${idx + 1}`);
+    btnRm.addEventListener("click", () => {
+      pushUndoSnapshot();
+      queue.splice(idx, 1);
+      if (editingIndex === idx) editingIndex = null;
+      else if (editingIndex !== null && editingIndex > idx) editingIndex -= 1;
+      if (selectedQueueIndex === idx) selectedQueueIndex = queue.length ? Math.min(idx, queue.length - 1) : null;
+      else if (selectedQueueIndex !== null && selectedQueueIndex > idx) selectedQueueIndex -= 1;
+      queueDirty = queue.length > 0;
+      syncEditingUi();
+      renderQueue();
+      persistState();
+    });
+
+    actions.append(btnEdit, btnUp, btnDown, btnRm);
+    head.append(titleWrap, actions);
     item.append(head);
+
+    const pushEntries = Object.entries((v.resolved && v.resolved.pushes) || m.pushes || {})
+      .filter(([, val]) => typeof val === "number" && Number.isFinite(val) && Math.abs(val) > 1e-9)
+      .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+      .slice(0, 5);
+    if (pushEntries.length > 0) {
+      const dialsRow = document.createElement("div");
+      dialsRow.className = "queue-item-dials";
+      pushEntries.forEach(([dk, dv], i) => {
+        if (i > 0) dialsRow.append(document.createTextNode(" · "));
+        dialsRow.append(document.createTextNode(`${dk} `));
+        const numSpan = document.createElement("span");
+        numSpan.className = "dial-num";
+        numSpan.textContent = dv.toFixed(2);
+        dialsRow.append(numSpan);
+      });
+      item.append(dialsRow);
+    }
 
     if (!v.valid) {
       const errs = document.createElement("div");
@@ -862,6 +2334,14 @@ function renderQueue() {
     queueList.append(item);
   });
 
+  const pacingMsg = checkQueuePacing(queue);
+  if (pacingMsg) {
+    pacingWarn.style.display = "block";
+    pacingWarnText.textContent = pacingMsg;
+  } else {
+    pacingWarn.style.display = "none";
+  }
+
   if (invalidCount > 0) {
     queueBanner.style.display = "block";
     queueBannerText.textContent =
@@ -871,33 +2351,628 @@ function renderQueue() {
     queueBanner.style.display = "none";
     btnJsonl.disabled = false;
   }
+
+  renderTrajectory();
 }
 
-// Expose read/validation helpers for automated verification without external deps.
+// =========================================================================
+// Offline Emotional Trajectory Simulation (mirrors erza-heart physics)
+// =========================================================================
+
+function compileProfiles(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const compiled = [];
+  for (const p of rawList) {
+    if (!p || typeof p !== "object" || typeof p.name !== "string" || !p.pattern || typeof p.pattern !== "object") {
+      continue;
+    }
+    const arr = new Array(DIALS.length).fill(0);
+    let sumSq = 0;
+    for (let i = 0; i < DIALS.length; i++) {
+      const v = Number(p.pattern[DIALS[i]] || 0);
+      arr[i] = Number.isFinite(v) ? v : 0;
+      sumSq += arr[i] * arr[i];
+    }
+    if (sumSq <= 0) continue;
+    compiled.push({
+      name: p.name,
+      source: typeof p.source === "string" ? p.source : null,
+      pattern: arr,
+      invNorm: 1.0 / Math.sqrt(sumSq)
+    });
+  }
+  return compiled;
+}
+
+function recogniseTopFeelings(nowArr, profiles, source) {
+  let sumSq = 0;
+  for (let i = 0; i < DIALS.length; i++) sumSq += nowArr[i] * nowArr[i];
+  if (sumSq <= 0 || !profiles.length) {
+    return [{ name: "unmapped", share: 1.0, confidence: 0.0 }];
+  }
+  const nowInv = 1.0 / Math.sqrt(sumSq);
+  const scored = [];
+  for (const prof of profiles) {
+    if (prof.source && source && prof.source !== source) continue;
+    let dot = 0;
+    for (let i = 0; i < DIALS.length; i++) dot += nowArr[i] * prof.pattern[i];
+    if (dot > 0) {
+      const sim = dot * nowInv * prof.invNorm;
+      if (Number.isFinite(sim) && sim > 0.2) {
+        scored.push({ name: prof.name, sim });
+      }
+    }
+  }
+  scored.sort((a, b) => b.sim - a.sim);
+  if (!scored.length || scored[0].sim < 0.35) {
+    return [{ name: "unmapped", share: 1.0, confidence: scored.length ? scored[0].sim : 0.0 }];
+  }
+  const top3 = scored.slice(0, 3);
+  const total = top3.reduce((acc, x) => acc + x.sim, 0) || 1;
+  return top3.map(x => ({
+    name: x.name,
+    share: x.sim / total,
+    confidence: x.sim
+  }));
+}
+
+function pushDialVal(arr, idx, p) {
+  if (!Number.isFinite(p) || idx < 0 || idx >= DIALS.length) return;
+  const v = arr[idx];
+  const min = dialMin(idx);
+  const moved = p >= 0 ? v + p * (1.0 - v) : v + p * (v - min);
+  arr[idx] = clamp(moved, min, 1.0);
+}
+
+function expandCouplings(pushes, couplings) {
+  const merged = { ...(pushes || {}) };
+  if (!couplings || !Array.isArray(couplings.edges) || !couplings.edges.length) return merged;
+  const maxSpill = Number.isFinite(couplings.max_spillover) ? couplings.max_spillover : 0.22;
+  if (maxSpill <= 0) return merged;
+
+  const spill = new Array(DIALS.length).fill(0);
+  for (const edge of couplings.edges) {
+    const fromIdx = DIAL_INDEX[edge.from];
+    const toIdx = DIAL_INDEX[edge.to];
+    if (fromIdx === undefined || toIdx === undefined || fromIdx === toIdx) continue;
+    if (merged[edge.from] === undefined || merged[edge.to] !== undefined) continue;
+    const src = Number(merged[edge.from]);
+    const thresh = Number.isFinite(edge.threshold) ? edge.threshold : 0;
+    const weight = Number.isFinite(edge.weight) ? edge.weight : 0;
+    if (Number.isFinite(src) && src > 0 && src >= thresh) {
+      spill[toIdx] += src * weight;
+    }
+  }
+  for (let i = 0; i < DIALS.length; i++) {
+    const d = clamp(spill[i], -maxSpill, maxSpill);
+    if (Math.abs(d) >= 1e-9) {
+      merged[DIALS[i]] = d;
+    }
+  }
+  return merged;
+}
+
+function simulateQueue(items, params = simParams, couplings = simCouplings, profiles = simProfiles) {
+  const baseArr = DIALS.map(d => {
+    const v = params && params.baseline ? Number(params.baseline[d] || 0) : 0;
+    return Number.isFinite(v) ? v : 0;
+  });
+  const tauFast = DIALS.map(d => {
+    const v = params && params.tau_fast_s ? Number(params.tau_fast_s[d] || 240) : 240;
+    return (Number.isFinite(v) && v > 0) ? v : 240;
+  });
+  const tauSlow = DIALS.map(d => {
+    const v = params && params.tau_slow_s ? Number(params.tau_slow_s[d] || 21600) : 21600;
+    return (Number.isFinite(v) && v > 0) ? v : 21600;
+  });
+  const floodOn = (params && Number.isFinite(params.flood_on)) ? params.flood_on : 0.92;
+  const floodOff = (params && Number.isFinite(params.flood_off)) ? params.flood_off : 0.75;
+  const momentumGain = (params && Number.isFinite(params.momentum_gain)) ? params.momentum_gain : 0.35;
+  const momentumTau = (params && Number.isFinite(params.momentum_tau_s) && params.momentum_tau_s > 0) ? params.momentum_tau_s : 300.0;
+  const tonicSeep = (params && Number.isFinite(params.tonic_seep)) ? params.tonic_seep : 0.05;
+
+  const phasic = baseArr.slice();
+  const tonic = baseArr.slice();
+  const momentum = {};
+  let flooded = false;
+
+  const updateFlood = () => {
+    let peak = 0;
+    for (let i = 0; i < DIALS.length; i++) {
+      if (phasic[i] > peak) peak = phasic[i];
+    }
+    const crashed = phasic[0] < -floodOn;
+    if (flooded) {
+      if (peak < floodOff && phasic[0] > -floodOff) flooded = false;
+    } else if (peak > floodOn || crashed) {
+      flooded = true;
+    }
+    return peak;
+  };
+
+  const tickDt = (dt) => {
+    if (!Number.isFinite(dt) || dt < 0.01) return;
+    const mDecay = Math.exp(-dt / momentumTau);
+    const mFlow = 1.0 - mDecay;
+    for (const key of Object.keys(momentum)) {
+      const mVal = momentum[key];
+      const idx = DIAL_INDEX[key];
+      if (idx !== undefined && Number.isFinite(mVal) && Math.abs(mVal) > 1e-9) {
+        pushDialVal(phasic, idx, mVal * mFlow);
+        const nextM = mVal * mDecay;
+        if (Math.abs(nextM) > 1e-9) momentum[key] = nextM;
+        else delete momentum[key];
+      } else {
+        delete momentum[key];
+      }
+    }
+    for (let i = 0; i < DIALS.length; i++) {
+      const p0 = phasic[i];
+      const t0 = tonic[i];
+      const b = baseArr[i];
+      if (p0 === b && t0 === b) continue;
+      const ef = Math.exp(-dt / tauFast[i]);
+      const es = Math.exp(-dt / tauSlow[i]);
+      const dt0 = t0 - b;
+      const tNext = b + dt0 * es;
+      const cr = Math.abs(tauSlow[i] - tauFast[i]) > 1e-6 ? tauSlow[i] / (tauSlow[i] - tauFast[i]) : 0;
+      const pNext = cr !== 0
+        ? b + (p0 - b) * ef + dt0 * cr * (es - ef)
+        : b + (p0 - b) * ef + dt0 * (dt / tauFast[i]) * ef;
+      const min = dialMin(i);
+      phasic[i] = Number.isFinite(pNext) ? clamp(pNext, min, 1.0) : p0;
+      tonic[i] = Number.isFinite(tNext) ? clamp(tNext, min, 1.0) : t0;
+    }
+    updateFlood();
+  };
+
+  // Sort chronologically while keeping original queue index for UI linking
+  const indexed = (items || []).map((m, queueIdx) => ({ m, queueIdx }));
+  indexed.sort((a, b) => {
+    const ta = Number.isFinite(Number(a.m.ts)) ? Number(a.m.ts) : 0;
+    const tb = Number.isFinite(Number(b.m.ts)) ? Number(b.m.ts) : 0;
+    return ta !== tb ? ta - tb : a.queueIdx - b.queueIdx;
+  });
+
+  const points = [];
+  let prevTs = null;
+  let globalPeak = Math.max(...baseArr);
+  let anyFlooded = false;
+
+  for (const { m, queueIdx } of indexed) {
+    const ts = Number.isFinite(Number(m.ts)) ? Number(m.ts) : 0;
+    if (prevTs !== null) {
+      const gap = ts - prevTs;
+      if (gap >= 0.01) tickDt(gap);
+    }
+    prevTs = ts;
+
+    const { resolved } = resolveForIngest(m, signatures);
+    const expanded = expandCouplings(resolved.pushes || {}, couplings);
+    const s = (typeof resolved.surprise === "number" && Number.isFinite(resolved.surprise))
+      ? clamp(resolved.surprise, 0, 1)
+      : 0.5;
+    const u = (typeof resolved.uncertainty === "number" && Number.isFinite(resolved.uncertainty))
+      ? clamp(resolved.uncertainty, 0, 1)
+      : 0.15;
+    const strength = (0.5 + s) * (1.0 - 0.7 * u);
+
+    for (const [dialName, rawP] of Object.entries(expanded)) {
+      const idx = DIAL_INDEX[dialName];
+      if (idx === undefined || typeof rawP !== "number" || !Number.isFinite(rawP)) continue;
+      const p = rawP * strength;
+      pushDialVal(phasic, idx, p);
+      pushDialVal(tonic, idx, p * tonicSeep);
+      const addM = p * momentumGain;
+      if (Math.abs(addM) > 1e-9) {
+        momentum[dialName] = (momentum[dialName] || 0) + addM;
+      }
+    }
+
+    const phasicPeak = updateFlood();
+    if (phasicPeak > globalPeak) globalPeak = phasicPeak;
+    if (flooded) anyFlooded = true;
+
+    const nowArr = DIALS.map((_, i) => clamp(phasic[i] * 0.65 + tonic[i] * 0.35, dialMin(i), 1.0));
+    const dialsObj = {};
+    const phasicObj = {};
+    for (let i = 0; i < DIALS.length; i++) {
+      dialsObj[DIALS[i]] = Number(nowArr[i].toFixed(3));
+      phasicObj[DIALS[i]] = Number(phasic[i].toFixed(3));
+    }
+    const feelings = recogniseTopFeelings(nowArr, profiles, resolved.source || null);
+
+    points.push({
+      queueIdx,
+      ts,
+      stimulus: resolved.stimulus || "(empty)",
+      source: resolved.source || "hand",
+      strength: Number(strength.toFixed(3)),
+      dials: dialsObj,
+      phasic: phasicObj,
+      peak: Number(phasicPeak.toFixed(3)),
+      flooded,
+      topFeeling: feelings[0].name,
+      feelings
+    });
+  }
+
+  // Pick top 5 most active dials across the 15 emotional dials (plus tension/release if dominant)
+  const dialScores = {};
+  for (const name of DIALS) {
+    const base = baseArr[DIAL_INDEX[name]];
+    let maxDelta = 0;
+    let maxVal = 0;
+    for (const pt of points) {
+      const v = pt.phasic[name];
+      const delta = Math.abs(v - base);
+      if (delta > maxDelta) maxDelta = delta;
+      if (v > maxVal) maxVal = v;
+    }
+    dialScores[name] = maxDelta + (EMOTIONAL_DIALS.includes(name) ? 0.001 : 0) + maxVal * 0.15;
+  }
+  const topDials = Object.entries(dialScores)
+    .filter(([, score]) => score > 0.02)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name]) => name);
+
+  return {
+    points,
+    topDials: topDials.length ? topDials : ["calm", "warmth", "drive"],
+    floodOn,
+    floodOff,
+    anyFlooded,
+    peakValue: Number(globalPeak.toFixed(2))
+  };
+}
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    el.setAttribute(k, String(v));
+  }
+  return el;
+}
+
+function renderTrajectory() {
+  const sim = simulateQueue(queue);
+  lastTrajectory = sim;
+
+  const svg = document.getElementById("trajectorySvg");
+  const legend = document.getElementById("trajectoryLegend");
+  const bands = document.getElementById("feelingBands");
+  const inspector = document.getElementById("trajectoryInspector");
+  const peakPill = document.getElementById("trajectoryPeakPill");
+  const floodBadge = document.getElementById("trajectoryFloodBadge");
+
+  svg.textContent = "";
+  legend.textContent = "";
+  bands.textContent = "";
+
+  peakPill.textContent = `peak: ${sim.peakValue.toFixed(2)}`;
+  if (sim.anyFlooded) {
+    const floodCount = sim.points.filter(p => p.flooded).length;
+    floodBadge.textContent = `FLOODED · ${floodCount} moment${floodCount === 1 ? "" : "s"} > ${sim.floodOn.toFixed(2)}`;
+    floodBadge.className = "pill err";
+  } else {
+    floodBadge.textContent = `flood: clear (on ${sim.floodOn.toFixed(2)} / off ${sim.floodOff.toFixed(2)})`;
+    floodBadge.className = "pill ok";
+  }
+
+  const W = 680;
+  const H = 220;
+  const padL = 42;
+  const padR = 20;
+  const padT = 22;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const yOf = (val) => padT + plotH * (1 - clamp(val, 0, 1));
+
+  // Background grid lines
+  for (const tick of [0, 0.25, 0.5, 0.75, 1.0]) {
+    const y = yOf(tick);
+    svg.append(svgEl("line", {
+      x1: padL, y1: y, x2: W - padR, y2: y,
+      stroke: "rgba(221, 192, 186, 0.14)", "stroke-width": 1
+    }));
+    const lbl = svgEl("text", {
+      x: padL - 6, y: y + 3,
+      fill: "#a58b85", "font-size": 10, "font-family": "monospace", "text-anchor": "end"
+    });
+    lbl.textContent = tick.toFixed(2);
+    svg.append(lbl);
+  }
+
+  // Flood thresholds (flood_on & flood_off)
+  const yFloodOn = yOf(sim.floodOn);
+  svg.append(svgEl("line", {
+    x1: padL, y1: yFloodOn, x2: W - padR, y2: yFloodOn,
+    stroke: "#f06565", "stroke-width": 1.4, "stroke-dasharray": "5 4",
+    class: "flood-threshold-line"
+  }));
+  const floodLbl = svgEl("text", {
+    x: padL + 4, y: yFloodOn - 4,
+    fill: "#ffb4ab", "font-size": 9.5, "font-family": "monospace", "text-anchor": "start"
+  });
+  floodLbl.textContent = `flood_on ${sim.floodOn.toFixed(2)}`;
+  svg.append(floodLbl);
+
+  const yFloodOff = yOf(sim.floodOff);
+  svg.append(svgEl("line", {
+    x1: padL, y1: yFloodOff, x2: W - padR, y2: yFloodOff,
+    stroke: "rgba(233, 195, 73, 0.55)", "stroke-width": 1, "stroke-dasharray": "3 4"
+  }));
+
+  if (!sim.points.length) {
+    const emptyText = svgEl("text", {
+      x: W / 2, y: H / 2,
+      fill: "#ddc0ba", "font-size": 12.5, "text-anchor": "middle"
+    });
+    emptyText.textContent = "Add moments to the Song Queue to plot emotional dial trajectories";
+    svg.append(emptyText);
+    inspector.textContent =
+      "Queue one or more moments above to preview how Erza's emotional dials, predicted feeling bands, and flood hysteresis evolve over time. Click any timeline node to inspect and highlight its queue card.";
+    return;
+  }
+
+  const n = sim.points.length;
+  const minTs = sim.points[0].ts;
+  const maxTs = sim.points[n - 1].ts;
+  const span = maxTs - minTs;
+  const xOf = (pt, idx) => {
+    if (n === 1) return padL + plotW * 0.5;
+    if (span > 1e-6) return padL + ((pt.ts - minTs) / span) * plotW;
+    return padL + (idx / (n - 1)) * plotW;
+  };
+
+  // X-axis timestamp ticks
+  sim.points.forEach((pt, idx) => {
+    const x = xOf(pt, idx);
+    const tick = svgEl("text", {
+      x, y: H - 10,
+      fill: "#a58b85", "font-size": 10, "font-family": "monospace", "text-anchor": "middle"
+    });
+    tick.textContent = `${pt.ts.toFixed(1)}s`;
+    svg.append(tick);
+  });
+
+  // Top dial sparklines
+  sim.topDials.forEach((dialName, dIdx) => {
+    const color = SPARKLINE_PALETTE[dIdx % SPARKLINE_PALETTE.length];
+    const coords = [];
+    if (n === 1) {
+      const baseVal = simParams.baseline[dialName] || 0;
+      coords.push(`${padL},${yOf(baseVal).toFixed(1)}`);
+      coords.push(`${xOf(sim.points[0], 0).toFixed(1)},${yOf(sim.points[0].phasic[dialName]).toFixed(1)}`);
+    } else {
+      sim.points.forEach((pt, idx) => {
+        coords.push(`${xOf(pt, idx).toFixed(1)},${yOf(pt.phasic[dialName]).toFixed(1)}`);
+      });
+    }
+    svg.append(svgEl("polyline", {
+      points: coords.join(" "),
+      fill: "none",
+      stroke: color,
+      "stroke-width": 2.2,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      class: "trajectory-sparkline",
+      "data-dial": dialName
+    }));
+
+    const item = document.createElement("span");
+    item.className = "legend-item";
+    const swatch = document.createElement("span");
+    swatch.className = "legend-swatch";
+    swatch.style.background = color;
+    item.append(swatch, document.createTextNode(dialName));
+    legend.append(item);
+  });
+
+  // Interactive clickable moment nodes + flood markers
+  sim.points.forEach((pt, idx) => {
+    const cx = xOf(pt, idx);
+    const cy = yOf(pt.peak);
+    const isSelected = selectedQueueIndex === pt.queueIdx;
+
+    const g = svgEl("g", {
+      class: "trajectory-node" + (pt.flooded ? " flooded" : "") + (isSelected ? " selected" : ""),
+      "data-queue-idx": String(pt.queueIdx),
+      tabindex: "0",
+      role: "button",
+      "aria-label": `Moment ${pt.queueIdx + 1}: ${pt.stimulus} at ${pt.ts.toFixed(1)}s, feeling ${pt.topFeeling}${pt.flooded ? ", FLOODED" : ""}`,
+      style: "cursor: pointer;"
+    });
+
+    const selectPoint = () => {
+      selectedQueueIndex = pt.queueIdx;
+      renderQueue();
+      const card = document.querySelector(`.queue-item[data-queue-idx="${pt.queueIdx}"]`);
+      if (card && typeof card.scrollIntoView === "function") {
+        card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    };
+    g.addEventListener("click", selectPoint);
+    g.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        selectPoint();
+      }
+    });
+
+    if (isSelected) {
+      g.append(svgEl("line", {
+        x1: cx, y1: padT, x2: cx, y2: H - padB,
+        stroke: "rgba(233, 195, 73, 0.5)", "stroke-width": 1.2, "stroke-dasharray": "2 2"
+      }));
+    }
+
+    g.append(svgEl("circle", {
+      cx, cy,
+      r: isSelected ? 6.5 : 5,
+      fill: pt.flooded ? "#f06565" : (isSelected ? "#ffe088" : "#e9c349"),
+      stroke: "#120c14",
+      "stroke-width": 2
+    }));
+
+    if (pt.flooded) {
+      const warnMark = svgEl("text", {
+        x: cx, y: Math.max(13, cy - 9),
+        fill: "#ffb4ab", "font-size": 10, "font-weight": "700", "font-family": "monospace", "text-anchor": "middle",
+        class: "flood-marker"
+      });
+      warnMark.textContent = "FLOOD";
+      g.append(warnMark);
+    }
+
+    svg.append(g);
+
+    // Predicted feeling band chip
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "feeling-band-chip"
+      + (isSelected ? " active" : "")
+      + (pt.flooded ? " flooded" : "");
+    chip.dataset.queueIdx = String(pt.queueIdx);
+    chip.textContent = `${pt.ts.toFixed(1)}s · ${pt.topFeeling}${pt.flooded ? " [FLOOD]" : ""}`;
+    chip.addEventListener("click", selectPoint);
+    bands.append(chip);
+  });
+
+  // Inspector details for selected (or latest) point
+  const activePt = sim.points.find(p => p.queueIdx === selectedQueueIndex) || sim.points[sim.points.length - 1];
+  inspector.textContent = "";
+  const titleEl = document.createElement("strong");
+  titleEl.textContent = `Moment #${activePt.queueIdx + 1} (${activePt.ts.toFixed(1)}s · ${activePt.stimulus})`;
+  const feelStr = activePt.feelings.map(f => `${f.name} ${(f.share * 100).toFixed(0)}%`).join(", ");
+  const topDialStr = Object.entries(activePt.phasic)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([k, v]) => `${k}=${v.toFixed(2)}`)
+    .join(" · ");
+  inspector.append(
+    titleEl,
+    document.createTextNode(` — predicted feeling: ${feelStr} | peak phasic: ${activePt.peak.toFixed(2)}${activePt.flooded ? " (FLOODED)" : ""} | top dials: ${topDialStr}`)
+  );
+}
+
+function updateConfigStatusLabel() {
+  document.getElementById("trajectoryConfigStatus").textContent =
+    `Offline simulator config — params: ${configSources.params}, profiles: ${configSources.profiles} (${simProfiles.length}), couplings: ${configSources.couplings} (${(simCouplings.edges || []).length} edges)`;
+}
+
+function attachConfigFilePicker(inputId, kind) {
+  document.getElementById(inputId).addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (kind === "params") {
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !parsed.baseline) {
+          throw new Error("expected params.json object with baseline");
+        }
+        simParams = { ...cloneJson(DEFAULT_PARAMS), ...parsed };
+        configSources.params = file.name;
+      } else if (kind === "profiles") {
+        if (!Array.isArray(parsed)) throw new Error("expected profiles.json array");
+        const compiled = compileProfiles(parsed);
+        if (!compiled.length) throw new Error("no valid profiles found");
+        simProfiles = compiled;
+        configSources.profiles = file.name;
+      } else if (kind === "couplings") {
+        if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.edges)) {
+          throw new Error("expected couplings.json object with edges array");
+        }
+        simCouplings = parsed;
+        configSources.couplings = file.name;
+      }
+      updateConfigStatusLabel();
+      renderTrajectory();
+    } catch (err) {
+      document.getElementById("trajectoryConfigStatus").textContent =
+        `Config load error (${file.name}): ${err.message || err}`;
+    }
+    e.target.value = "";
+  });
+}
+
+attachConfigFilePicker("paramsFile", "params");
+attachConfigFilePicker("profilesFile", "profiles");
+attachConfigFilePicker("couplingsFile", "couplings");
+
+// Expose read/validation/simulation helpers for automated verification without external deps.
 window.__handEditor = {
   buildMoment,
   validateMoment: (m) => validateMoment(m, signatures),
   resolveForIngest: (m) => resolveForIngest(m, signatures),
+  validateSignaturesPayload,
   getQueue: () => queue.slice(),
-  setQueue: (items) => { queue = Array.isArray(items) ? items : []; renderQueue(); }
+  setQueue: (items) => {
+    queue = Array.isArray(items) ? items : [];
+    queueDirty = queue.length > 0;
+    renderQueue();
+    persistState();
+  },
+  simulateQueue: (items) => simulateQueue(items || queue),
+  getTrajectory: () => lastTrajectory,
+  undo: performUndo,
+  redo: performRedo
 };
 
-// Try auto-loading signatures.json from sibling/crate paths when served over HTTP.
-(async () => {
-  for (const url of ["./crates/erza-heart/signatures.json", "./signatures.json"]) {
+// Restore saved draft & queue from localStorage before initial render
+restorePersistedState();
+syncEditingUi();
+updateUndoRedoButtons();
+
+// Auto-load read-only config JSONs when served over HTTP (silent fallback for file://)
+async function tryFetchJson(urls) {
+  for (const url of urls) {
     try {
       const resp = await fetch(url);
-      if (resp.ok) {
-        populatePicker(await resp.json(), url);
-        updateSourceHint();
-        render();
-        renderQueue();
-        return;
-      }
+      if (resp.ok) return { data: await resp.json(), url };
     } catch (_) {}
   }
-  document.getElementById("sigStatus").textContent =
-    "Opened via file:// — use the file picker above to load signatures.json.";
+  return null;
+}
+
+(async () => {
+  const [sigRes, paramsRes, profilesRes, couplingsRes] = await Promise.all([
+    tryFetchJson(["./crates/erza-heart/signatures.json", "./signatures.json"]),
+    tryFetchJson(["./crates/erza-heart/params.json", "./params.json"]),
+    tryFetchJson(["./crates/erza-heart/profiles.json", "./profiles.json"]),
+    tryFetchJson(["./crates/erza-heart/couplings.json", "./couplings.json"])
+  ]);
+
+  if (paramsRes && paramsRes.data && typeof paramsRes.data === "object" && !Array.isArray(paramsRes.data)) {
+    simParams = { ...cloneJson(DEFAULT_PARAMS), ...paramsRes.data };
+    configSources.params = paramsRes.url;
+  }
+  if (profilesRes && Array.isArray(profilesRes.data)) {
+    const compiled = compileProfiles(profilesRes.data);
+    if (compiled.length) {
+      simProfiles = compiled;
+      configSources.profiles = profilesRes.url;
+    }
+  }
+  if (couplingsRes && couplingsRes.data && Array.isArray(couplingsRes.data.edges)) {
+    simCouplings = couplingsRes.data;
+    configSources.couplings = couplingsRes.url;
+  }
+  updateConfigStatusLabel();
+
+  if (sigRes) {
+    const check = validateSignaturesPayload(sigRes.data);
+    if (check.valid) {
+      populatePicker(sigRes.data, sigRes.url);
+    } else {
+      setSigStatus(check.error, "err");
+    }
+  } else {
+    setSigStatus("Opened via file:// — use the file picker above to load signatures.json.", "");
+  }
+
   updateSourceHint();
   render();
   renderQueue();
